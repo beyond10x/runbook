@@ -4,9 +4,12 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::time::Duration;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The supervisor's own exit codes: 70 to 77. A harness could exit with one of them too; the status file's `state`
 /// tells the two apart.
@@ -21,6 +24,78 @@ const DIR_UNWRITABLE: i32 = 77;
 
 /// How long the probe of the model address waits for each of its addresses.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long the harness has to end after a SIGTERM or SIGINT was passed on to it; then it gets SIGKILL. Shorter than
+/// the 10 s of `docker stop` and the 30 s of a cluster's grace period, so the status file is written before either
+/// kills the supervisor.
+const STOP_GRACE: Duration = Duration::from_secs(3);
+
+/// How long the supervisor reads the harness's standard output after the harness exited: a process the harness left
+/// behind can hold it open for as long as it lives.
+const OUTPUT_GRACE: Duration = Duration::from_secs(2);
+
+/// The few calls of the C library the supervisor needs beyond std (Linux signal numbers, the same on x86_64 and
+/// aarch64).
+mod sys {
+    use std::os::raw::c_int;
+    use std::sync::atomic::{AtomicI32, Ordering};
+
+    pub const SIGINT: c_int = 2;
+    pub const SIGKILL: c_int = 9;
+    pub const SIGTERM: c_int = 15;
+    const WNOHANG: c_int = 1;
+
+    extern "C" {
+        fn signal(signum: c_int, handler: usize) -> usize;
+        fn kill(pid: i32, sig: c_int) -> c_int;
+        fn waitpid(pid: i32, status: *mut c_int, options: c_int) -> i32;
+    }
+
+    /// The last stop signal received, 0 before any.
+    static RECEIVED: AtomicI32 = AtomicI32::new(0);
+
+    extern "C" fn on_stop(sig: c_int) {
+        RECEIVED.store(sig, Ordering::SeqCst);
+    }
+
+    /// Catches SIGTERM and SIGINT: as PID 1 of a container the kernel would drop them, outside one they would end the
+    /// supervisor before it writes the status file.
+    pub fn catch_stop_signals() {
+        // SAFETY: the handler only stores into an atomic, which is async-signal-safe.
+        unsafe {
+            signal(SIGTERM, on_stop as extern "C" fn(c_int) as usize);
+            signal(SIGINT, on_stop as extern "C" fn(c_int) as usize);
+        }
+    }
+
+    /// The stop signal received so far, if any.
+    pub fn received() -> Option<c_int> {
+        Some(RECEIVED.load(Ordering::SeqCst)).filter(|s| *s != 0)
+    }
+
+    /// Sends `sig` to the process group `group`.
+    pub fn signal_group(group: u32, sig: c_int) {
+        // SAFETY: kill takes plain integers.
+        unsafe {
+            kill(-(group as i32), sig);
+        }
+    }
+
+    /// Reaps every child that has ended: as PID 1 the supervisor inherits the processes the harness left behind.
+    pub fn reap() {
+        let mut status: c_int = 0;
+        // SAFETY: waitpid writes one c_int into a local.
+        while unsafe { waitpid(-1, &mut status, WNOHANG) } > 0 {}
+    }
+
+    pub fn name(sig: c_int) -> String {
+        match sig {
+            SIGTERM => "SIGTERM".to_owned(),
+            SIGINT => "SIGINT".to_owned(),
+            other => format!("signal {other}"),
+        }
+    }
+}
 
 /// The arguments of the harness ahead of the supervisor's own: print mode, the result as JSON, the prompt read as
 /// text from standard input (`claude --help`: `--input-format <format>`, "text" (default), only with `--print`).
@@ -55,6 +130,7 @@ fn var(key: &str) -> Option<String> {
 }
 
 fn main() -> ExitCode {
+    sys::catch_stop_signals();
     let Some(status) = var("SESSION_STATUS_FILE").map(PathBuf::from) else {
         log("SESSION_STATUS_FILE is unset, so no status file can be written; nothing is started");
         return ExitCode::from(STATUS_FILE as u8);
@@ -152,7 +228,10 @@ fn brief() -> Result<Vec<u8>, Outcome> {
         ));
         Outcome::refused("not-started", BRIEF_MISSING, "brief-missing")
     })?;
-    if bytes.iter().all(u8::is_ascii_whitespace) {
+    if String::from_utf8_lossy(&bytes)
+        .chars()
+        .all(char::is_whitespace)
+    {
         log(&format!(
             "SESSION_BRIEF_FILE names {path}, which holds {} bytes and no text",
             bytes.len()
@@ -283,6 +362,8 @@ fn probe(host: &str, port: u16) -> Result<(), Outcome> {
 
 /// Runs the harness once with `brief` on its standard input; its standard output is passed on after it ended.
 fn run(mut cmd: Command, brief: Vec<u8>) -> Outcome {
+    // its own process group, so a stop signal passed on reaches the processes it started too
+    cmd.process_group(0);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -302,18 +383,67 @@ fn run(mut cmd: Command, brief: Vec<u8>) -> Outcome {
             );
         }
     };
+    let group = child.id();
     let mut stdin = child.stdin.take().expect("piped stdin");
-    let feeder = std::thread::spawn(move || {
+    std::thread::spawn(move || {
         let _ = stdin.write_all(&brief);
     });
-    let mut out = Vec::new();
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let (read_all, all_read) = mpsc::channel();
     if let Some(mut stdout) = child.stdout.take() {
-        let _ = stdout.read_to_end(&mut out);
+        let read = read.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            while let Ok(n @ 1..) = stdout.read(&mut chunk) {
+                read.lock().unwrap().extend_from_slice(&chunk[..n]);
+            }
+            let _ = read_all.send(());
+        });
     }
-    let status = child.wait();
-    let _ = feeder.join();
+    let (exited, exit) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = exited.send(child.wait());
+    });
+    let mut stop: Option<(i32, Instant)> = None;
+    let mut killed = false;
+    let status = loop {
+        match exit.recv_timeout(Duration::from_millis(50)) {
+            Ok(s) => break s,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                break Err(std::io::Error::other("the waiter of claude ended"))
+            }
+        }
+        if let (None, Some(sig)) = (stop, sys::received()) {
+            log(&format!(
+                "{} received: passed on to claude, which gets SIGKILL after {} s",
+                sys::name(sig),
+                STOP_GRACE.as_secs()
+            ));
+            sys::signal_group(group, sig);
+            stop = Some((sig, Instant::now() + STOP_GRACE));
+        }
+        if let Some((_, until)) = stop {
+            if !killed && Instant::now() >= until {
+                log("claude did not end within the grace: SIGKILL");
+                sys::signal_group(group, sys::SIGKILL);
+                killed = true;
+            }
+        }
+    };
+    let _ = all_read.recv_timeout(OUTPUT_GRACE);
+    let out = read.lock().unwrap().clone();
+    sys::reap();
     let _ = std::io::stdout().write_all(&out);
     let final_message = final_message(&out);
+    if let Some((sig, _)) = stop {
+        return Outcome {
+            state: "failed",
+            exit_code: 128 + sig,
+            final_message,
+            reason: Some(format!("stopped: {}", sys::name(sig))),
+        };
+    }
     let status = match status {
         Ok(s) => s,
         Err(e) => {

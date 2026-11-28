@@ -28,7 +28,7 @@ The fast tests of the crate (`supervisor/tests/`) run in `task check`.
 
 | Variable | Use |
 |---|---|
-| `SESSION_BRIEF_FILE` | the file of the brief; required, no default. Unset, absent or unreadable: `brief-missing`; zero bytes or only whitespace: `brief-empty` |
+| `SESSION_BRIEF_FILE` | the file of the brief; required, no default. Unset, absent or unreadable: `brief-missing`; zero bytes or only whitespace (any Unicode whitespace, the vertical tab too): `brief-empty` |
 | `ANTHROPIC_BASE_URL` | the model address, `http://` or `https://`; required. The supervisor opens one TCP connection to its host and port before it starts the harness and sends nothing on it |
 | `ANTHROPIC_AUTH_TOKEN` | the token, when `SESSION_TOKEN_FILE` is unset |
 | `SESSION_TOKEN_FILE` | a file whose first line is the token, read once; when set it wins over `ANTHROPIC_AUTH_TOKEN` |
@@ -65,8 +65,24 @@ the two apart.
 | 75 | `not-started` | `harness-missing: no claude on PATH`, `harness-not-started: <error>` |
 | 76 | none | `SESSION_STATUS_FILE` unset, or the status file cannot be written (named in the log) |
 | 77 | `not-started` | `dir-unwritable: <variable>` |
+| 143, 130 | `failed` | `stopped: SIGTERM`, `stopped: SIGINT` (see Stopping a session) |
 
 The log (standard error) says which file or variable a refusal is about; it names no token.
+
+## Stopping a session
+
+The supervisor is the container's first process (PID 1), and it catches SIGTERM and SIGINT: `docker stop`, or a
+cluster stopping the pod, ends the session with a status file. It passes the signal on to the harness's process
+group (the harness and every process it started), waits up to 3 s for the harness to end, then sends that group
+SIGKILL. It writes the status file with `state: failed` and `reason: stopped: SIGTERM` (or `SIGINT`) and exits with
+128 plus the signal: 143 for SIGTERM, 130 for SIGINT. The 3 s fit within the 10 s of `docker stop` and the 30 s
+grace period of a cluster; a grace period under 3 s can kill the supervisor first, and then no status file is
+written.
+
+A process the harness started and left running (a background command of a tool) does not hold the session: once
+the harness exits, the supervisor reads what is left of its standard output for at most 2 s, writes the status file
+and exits, and the container's processes end with it. Before it exits, the supervisor reaps the ended processes it
+inherited as PID 1, so the image needs no `--init`.
 
 ## Status file
 
@@ -76,7 +92,8 @@ Written once, as a temporary file beside it that is renamed over it:
 {"state": "succeeded", "exit_code": 0, "final_message": "the result of the session", "reason": null}
 ```
 
-- `state`: `succeeded` (the harness exited 0), `failed` (it exited with another code or was ended by a signal),
+- `state`: `succeeded` (the harness exited 0), `failed` (it exited with another code, was ended by a signal, or the
+  session was stopped),
   `not-started` (the supervisor refused, or the harness could not start) or `model-unreachable`.
 - `exit_code`: the code the container exits with.
 - `final_message`: the `result` of the harness's JSON result, `null` where it printed none.
