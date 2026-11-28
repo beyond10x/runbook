@@ -87,6 +87,13 @@
       "description": "Why the run failed to start; absent in every other state of the row. The view `run` also gives here what failed a run after it started: the reason of its run event `runbook.runtime-failed` or `runbook.step-failed`.",
       "type": "string"
     },
+    "pod_time": {
+      "description": "For a live run that has started and takes a managed route with a price_per_hour_micro_usd (as its route or a route of a role): one entry per such route, in order of route name, with the run's pod time up to the daemon's clock (sdc.daemon.PodTime), computed as the run event runbook.route-pod-time computes it, so the figures equal the event's when the run ends at that instant. Absent for a run that is not live (its figures are its event), has not started, or takes no such route. No command of the language sets it: the daemon reads it from the journal when the view is read.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sdc.daemon.PodTime"
+      }
+    },
     "step_in_flight": {
       "$ref": "#/$defs/sdc.daemon.StepInFlight",
       "description": "The step whose program runs now, while the run is Running; absent otherwise (no program runs, the run waits, ended, was cancelled, or the daemon started again). No command of the language sets it: the daemon keeps it in its process from the run event `runbook.action-started` until the program ends, like the rows of Runbook, and a restarted daemon has none."
@@ -155,7 +162,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:adcf165f60f79fe0fb50bb026fcd6acd787108fa53fb725dbaaadaa4adc1690d",
+    "contract_digest": "slice-sha256/2:102b3f6ef3d15c62f4089264c1cba4d375c3df44619bddaa781fea08b3047214",
     "regenerate": "ess generate"
   },
   "$defs": {
@@ -225,6 +232,77 @@
       "x-ess-invariants": [
         "value.count <= 200"
       ]
+    },
+    "sdc.daemon.PodDay": {
+      "title": "PodDay",
+      "description": "One UTC day's part of a run's pod time on a priced managed route, computed as the day's figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run's window, each run's share is taken over that window and its cost rounded up. The day entry is the figure the day's cap counts. The entries of a run summed may differ from its totals: each entry's cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.",
+      "x-ess-name": "sdc.daemon.PodDay",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "day": {
+          "description": "The UTC date, `YYYY-MM-DD`.",
+          "type": "string"
+        },
+        "pod_millis": {
+          "description": "The milliseconds of the day in which the run used the pod, 1 or more.",
+          "type": "integer"
+        },
+        "share_millis": {
+          "description": "The run's share of the pod's time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.",
+          "type": "integer"
+        },
+        "cost_micro_usd": {
+          "description": "share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "day",
+        "pod_millis",
+        "share_millis",
+        "cost_micro_usd"
+      ],
+      "additionalProperties": false
+    },
+    "sdc.daemon.PodTime": {
+      "title": "PodTime",
+      "description": "A live run's pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon's clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).",
+      "x-ess-name": "sdc.daemon.PodTime",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "route": {
+          "$ref": "#/$defs/sdc.daemon.RouteName"
+        },
+        "pod_millis": {
+          "description": "The milliseconds from the run's start in which it used the pod: the pod read ready while the run lived.",
+          "type": "integer"
+        },
+        "share_millis": {
+          "description": "The run's share of the pod's time over its whole window.",
+          "type": "integer"
+        },
+        "cost_micro_usd": {
+          "description": "share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.",
+          "type": "integer"
+        },
+        "days": {
+          "description": "One entry for each UTC day in which the run used the pod, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sdc.daemon.PodDay"
+          }
+        }
+      },
+      "required": [
+        "route",
+        "pod_millis",
+        "share_millis",
+        "cost_micro_usd",
+        "days"
+      ],
+      "additionalProperties": false
     },
     "sdc.daemon.RoleRoutes": {
       "title": "RoleRoutes",

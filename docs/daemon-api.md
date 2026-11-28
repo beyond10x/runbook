@@ -152,11 +152,11 @@ Every view is a `GET` to `/daemon/views/<name>`, its parameters in the query.
 
 | View | Parameters | Rows |
 |---|---|---|
-| `runs` | none | every run, newest first |
+| `runs` | none | every run, newest first; a live run on a priced managed route also answers `pod_time`, its pod time so far (below, "The pod's time of a managed route") |
 | `runs-of-session` | `session_id` | the runs of a session |
 | `runs-in-state` | `state` | the runs in a state |
 | `runs-of-session-in-state` | `session_id`, `state` | both filters |
-| `run` | `run_id` | one run with everything it was submitted with, and `step_in_flight` while a program of it runs (below) |
+| `run` | `run_id` | one run with everything it was submitted with, `step_in_flight` while a program of it runs (below), and `pod_time` as in `runs` |
 | `open-decisions` | `run_id` | the run's Open decision requests (not the Withdrawn ones), each with the `case_id`, the `action` and the `capability` of the step that asks, and `artifact` for a request read from its case (below) |
 | `decisions` | `run_id` | every decision request of the run, with its state, and `artifact` as in `open-decisions` |
 | `sessions` | none | every session |
@@ -429,11 +429,30 @@ against `wake_daily_cap_micro_usd`, beside its wakes (`docs/model-routes.md`, se
   restart that found it live, used the pod up to that mark: the time no daemon read the pod counts against the cap,
   never less (decision D10 of the unit's coordinator, 2026-11-27).
 - Just before a run on the route ends (`EndRun`, a cancel, `EndOrphanedRun`) the daemon writes its share in the run event
-  `runbook.route-pod-time`: `{"route", "pod_millis", "share_millis", "price_per_hour_micro_usd", "cost_micro_usd"}`,
-  `pod_millis` the time the pod ran while the run used it, `share_millis` its share by the rule, `cost_micro_usd`
-  that share at the price, rounded up to the micro-USD.
+  `runbook.route-pod-time`: `{"route", "pod_millis", "share_millis", "price_per_hour_micro_usd", "cost_micro_usd",
+  "days"}`, `pod_millis` the time the pod ran while the run used it, `share_millis` its share by the rule,
+  `cost_micro_usd` that share at the price, rounded up to the micro-USD, each over the run's whole window from its
+  start to its end. `days` is a list, oldest day first, of `{"day", "pod_millis", "share_millis", "cost_micro_usd"}`,
+  one entry for each UTC day (`YYYY-MM-DD`) in which the run used the pod for 1 ms or more (story
+  `pod-time-is-booked-per-utc-day`). An entry is computed as the day's cap computes it: the window is
+  `[day 00:00 UTC, day 24:00 UTC)` clipped to the run's window, the runs' uses and shares are taken over that window,
+  and the share's cost is rounded up at the price. A day entry is the figure the day's cap counted for the run.
+- The day entries of a run need not add up to its totals. Each entry's cost is rounded up on its own and the total
+  over the whole window, so the entries' costs may exceed `cost_micro_usd` by at most 1 micro-USD per entry (beside
+  what the milliseconds below differ by): at
+  1,000,900 micro-USD per hour, 2,000 ms of which 1,000 ms fall on each side of midnight book 279 on each day and 557
+  in total. And the day split cuts the time into other pieces than the whole window, so the days' `share_millis` may
+  differ from the total `share_millis` by less than the number of runs that shared a piece, for each midnight.
+- While a run that started on the route lives, its row in the views `runs`, `runs-of-session`, `runs-in-state`,
+  `runs-of-session-in-state` and `run` answers `pod_time`: one entry per managed route with a
+  `price_per_hour_micro_usd` the run takes (as its route or a route of a role), in order of route name, each
+  `{"route", "pod_millis", "share_millis", "cost_micro_usd", "days"}` up to the daemon's clock when the view is read,
+  computed by the function that writes the event (`pod_time_of` in `runbook/src/commands.rs`), so the figures equal
+  the event's when the run ends at that instant. The member is absent for a run that is not live (its figures are its
+  event), has not started, or takes no such route.
 - The day's cap counts wakes and pod time together: the pod's time inside the day of the daemon's clock (UTC), each
-  run's share of it at the price, also of runs that still live (up to now). A wake's `runbook.route-wake` on such a
+  run's share of it at the price, also of runs that still live (up to now). After the runs of a day ended, the day's
+  figure is the sum over its runs of their `days` entry of that day. A wake's `runbook.route-wake` on such a
   route also holds `pod_micro_usd`, the part of `booked_micro_usd` that is pod time. A wake that the rest of the day's
   cap does not cover is not sent (`wake cap reached`) and the run waits as any run that waits; the cap stops no pod
   and no run already on it. The booking is the journal's: a daemon started again counts the same figures.

@@ -1178,23 +1178,94 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
 }
 
 /// Writes the run's share of the pod's time of each priced managed route it takes, up to `until` (its end), in the run
-/// event `runbook.route-pod-time`, just before it ends. A run that never started took no time.
+/// event `runbook.route-pod-time`, just before it ends ([`pod_time_of`]). A run that never started took no time.
 fn record_pod_time_locked(st: &mut State, routes: &crate::routes::RouteTable, run_id: &str, until: i64) {
     let Some(run) = st.run(run_id) else { return };
-    let Some(start) = run.started_at.as_deref().and_then(parse_instant) else { return };
-    let Some(record) = run.model_route.clone() else { return };
-    let mut names: Vec<String> = std::iter::once(record.route).chain(record.roles.into_values()).collect();
-    names.sort();
+    for pod in pod_time_of(st, routes, run, until) {
+        let _ = record_event_locked(st, run_id, ROUTE_POD_TIME, pod.record());
+    }
+}
+
+/// The milliseconds of a UTC day.
+const DAY_MILLIS: i64 = 86_400_000;
+
+/// A run's pod time on one priced managed route up to an instant ([`pod_time_of`]).
+struct PodTime {
+    route: String,
+    price: u64,
+    pod_millis: i64,
+    share_millis: i64,
+    /// One entry per UTC day in which the run used the pod, oldest first: the day, its pod and share milliseconds.
+    days: Vec<(String, i64, i64)>,
+}
+
+impl PodTime {
+    fn days(&self) -> Vec<Value> {
+        let cost = |share| crate::pod_time::cost(share, self.price);
+        self.days.iter().map(|(day, pod, share)| json!({"day": day, "pod_millis": pod, "share_millis": share, "cost_micro_usd": cost(*share)})).collect()
+    }
+
+    /// The record of the run event `runbook.route-pod-time`.
+    fn record(&self) -> Value {
+        let cost = crate::pod_time::cost(self.share_millis, self.price);
+        json!({"route": self.route, "pod_millis": self.pod_millis, "share_millis": self.share_millis, "price_per_hour_micro_usd": self.price, "cost_micro_usd": cost, "days": self.days()})
+    }
+
+    /// An entry of the member `pod_time` of a live run's row: the record less the price.
+    fn row(&self) -> Value {
+        let cost = crate::pod_time::cost(self.share_millis, self.price);
+        json!({"route": self.route, "pod_millis": self.pod_millis, "share_millis": self.share_millis, "cost_micro_usd": cost, "days": self.days()})
+    }
+}
+
+/// The run's use of the pod of `route` within `[from, to)` and its share of the pod's time there: the arithmetic of
+/// [`pod_booked`] for one run ([`pod_uses`] and [`crate::pod_time::shares`] over that window). None when the run's
+/// time on the route does not meet the window.
+fn pod_share(st: &State, route: &str, run_id: &str, from: i64, to: i64) -> Option<(i64, i64)> {
+    let uses = pod_uses(st, route, from, to);
+    let at = uses.iter().position(|(r, _)| r == run_id)?;
+    let uses: Vec<crate::pod_time::Uses> = uses.into_iter().map(|(_, u)| u).collect();
+    Some((crate::pod_time::length(&uses[at], from, to), crate::pod_time::shares(&uses, from, to)[at]))
+}
+
+/// The run's pod time on each priced managed route it takes (as its route or a route of a role), in order of route name,
+/// from its start up to `until`: the pod and share milliseconds over that whole window, and per UTC day the same over
+/// the day's window `[day 00:00, day 24:00)` clipped to it, as [`pod_booked`] computes the day's cap (story
+/// `pod-time-is-booked-per-utc-day`). The run event `runbook.route-pod-time` and the member `pod_time` of a live run's
+/// row both read it. Empty for a run that never started.
+fn pod_time_of(st: &State, routes: &crate::routes::RouteTable, run: &Run, until: i64) -> Vec<PodTime> {
+    let Some(start) = run.started_at.as_deref().and_then(parse_instant) else { return Vec::new() };
+    let Some(record) = &run.model_route else { return Vec::new() };
+    let mut names: Vec<&str> = std::iter::once(record.route.as_str()).chain(record.roles.values().map(String::as_str)).collect();
+    names.sort_unstable();
     names.dedup();
+    let mut out = Vec::new();
     for name in names {
-        let Some(price) = pod_price(routes, &name) else { continue };
-        let uses = pod_uses(st, &name, start, until);
-        let Some(at) = uses.iter().position(|(r, _)| r == run_id) else { continue };
-        let uses: Vec<crate::pod_time::Uses> = uses.into_iter().map(|(_, u)| u).collect();
-        let share = crate::pod_time::shares(&uses, start, until)[at];
-        let pod = crate::pod_time::length(&uses[at], start, until);
-        let record = json!({"route": name, "pod_millis": pod, "share_millis": share, "price_per_hour_micro_usd": price, "cost_micro_usd": crate::pod_time::cost(share, price)});
-        let _ = record_event_locked(st, run_id, ROUTE_POD_TIME, record);
+        let Some(price) = pod_price(routes, name) else { continue };
+        let Some((pod_millis, share_millis)) = pod_share(st, name, &run.run_id, start, until) else { continue };
+        let mut days = Vec::new();
+        let mut day = start.div_euclid(DAY_MILLIS) * DAY_MILLIS;
+        while day < until {
+            let next = day.saturating_add(DAY_MILLIS);
+            if let Some((pod, share)) = pod_share(st, name, &run.run_id, day.max(start), next.min(until)).filter(|(pod, _)| *pod >= 1) {
+                days.push((crate::route_day::day_of(day), pod, share));
+            }
+            day = next;
+        }
+        out.push(PodTime { route: name.to_owned(), price, pod_millis, share_millis, days });
+    }
+    out
+}
+
+/// Puts the member `pod_time` into the row of a live run that has started and takes a priced managed route: its pod
+/// time up to the daemon's clock ([`pod_time_of`]). An ended run's figures are its event.
+fn put_pod_time(m: &mut Map<String, Value>, st: &State, routes: &crate::routes::RouteTable, r: &Run) {
+    if !r.state.is_live() {
+        return;
+    }
+    let pods = pod_time_of(st, routes, r, st.now_millis());
+    if !pods.is_empty() {
+        m.insert("pod_time".into(), Value::Array(pods.iter().map(PodTime::row).collect()));
     }
 }
 
@@ -2335,24 +2406,24 @@ impl Daemon {
 
     pub fn runs(&self) -> Vec<Value> {
         let st = self.st();
-        run_rows(&st, st.runs().iter().rev())
+        run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev())
     }
 
     pub fn runs_of_session(&self, session_id: &str) -> Vec<Value> {
         let st = self.st();
-        run_rows(&st, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id)))
+        run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id)))
     }
 
     pub fn runs_in_state(&self, state: &str) -> Result<Vec<Value>, Fault> {
         let state = parse_state(state)?;
         let st = self.st();
-        Ok(run_rows(&st, st.runs().iter().rev().filter(|r| r.state == state)))
+        Ok(run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.state == state)))
     }
 
     pub fn runs_of_session_in_state(&self, session_id: &str, state: &str) -> Result<Vec<Value>, Fault> {
         let state = parse_state(state)?;
         let st = self.st();
-        Ok(run_rows(&st, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id) && r.state == state)))
+        Ok(run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id) && r.state == state)))
     }
 
     /// The view `RunDetail` (wire name `run`): zero or one row.
@@ -2364,6 +2435,7 @@ impl Daemon {
             .map(|r| {
                 let mut row = run_row(&st, r);
                 let m = row.as_object_mut().unwrap();
+                put_pod_time(m, &st, &self.inner.policy.routes, r);
                 m.insert("intake".into(), json!(r.intake));
                 let mut settings = r.settings.clone();
                 if let Some(used) = used {
@@ -3689,8 +3761,16 @@ fn delegation_of(events: &[&RunEvent]) -> Option<Map<String, Value>> {
     Some(m)
 }
 
-fn run_rows<'a>(st: &State, runs: impl Iterator<Item = &'a Run>) -> Vec<Value> {
-    runs.map(|r| run_row(st, r)).collect()
+/// The rows of the runs views: [`run_row`] and, for a live run on a priced managed route, `pod_time` ([`put_pod_time`]).
+fn run_rows<'a>(st: &State, routes: &crate::routes::RouteTable, runs: impl Iterator<Item = &'a Run>) -> Vec<Value> {
+    runs.map(|r| {
+        let mut row = run_row(st, r);
+        if let Some(m) = row.as_object_mut() {
+            put_pod_time(m, st, routes, r);
+        }
+        row
+    })
+    .collect()
 }
 
 /// What a run that waits on its serial key says: `waiting on key <k> behind run <id>`, the run ahead of it now

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdc.invalid/types/sdc.daemon.PodTime.schema.json",
+  "$ref": "#/$defs/sdc.daemon.PodTime",
+  "x-ess-provenance": {
+    "system": "sdc",
+    "specification_version": "v1",
+    "contract_digest": "slice-sha256/2:c6b08a95eec7c1780111ecf4fb7c60737833fe0b05f4641907a9034b4470cd6c",
+    "regenerate": "ess generate"
+  },
+  "$defs": {
+    "sdc.daemon.PodDay": {
+      "title": "PodDay",
+      "description": "One UTC day's part of a run's pod time on a priced managed route, computed as the day's figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run's window, each run's share is taken over that window and its cost rounded up. The day entry is the figure the day's cap counts. The entries of a run summed may differ from its totals: each entry's cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.",
+      "x-ess-name": "sdc.daemon.PodDay",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "day": {
+          "description": "The UTC date, `YYYY-MM-DD`.",
+          "type": "string"
+        },
+        "pod_millis": {
+          "description": "The milliseconds of the day in which the run used the pod, 1 or more.",
+          "type": "integer"
+        },
+        "share_millis": {
+          "description": "The run's share of the pod's time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.",
+          "type": "integer"
+        },
+        "cost_micro_usd": {
+          "description": "share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "day",
+        "pod_millis",
+        "share_millis",
+        "cost_micro_usd"
+      ],
+      "additionalProperties": false
+    },
+    "sdc.daemon.PodTime": {
+      "title": "PodTime",
+      "description": "A live run's pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon's clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).",
+      "x-ess-name": "sdc.daemon.PodTime",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "route": {
+          "$ref": "#/$defs/sdc.daemon.RouteName"
+        },
+        "pod_millis": {
+          "description": "The milliseconds from the run's start in which it used the pod: the pod read ready while the run lived.",
+          "type": "integer"
+        },
+        "share_millis": {
+          "description": "The run's share of the pod's time over its whole window.",
+          "type": "integer"
+        },
+        "cost_micro_usd": {
+          "description": "share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.",
+          "type": "integer"
+        },
+        "days": {
+          "description": "One entry for each UTC day in which the run used the pod, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sdc.daemon.PodDay"
+          }
+        }
+      },
+      "required": [
+        "route",
+        "pod_millis",
+        "share_millis",
+        "cost_micro_usd",
+        "days"
+      ],
+      "additionalProperties": false
+    },
+    "sdc.daemon.RouteName": {
+      "title": "RouteName",
+      "description": "The name of a model route the daemon declares (a table [routes.<name>] of its runbook.toml): one to 64 characters of letters, digits, `.`, `_` and `-`. A client names a route by it, never by an address, a token or an alias; the address, the token file and the prices stay in the daemon's file.",
+      "x-ess-name": "sdc.daemon.RouteName",
+      "x-ess-kind": "newtype",
+      "type": "string"
+    }
+  }
+}

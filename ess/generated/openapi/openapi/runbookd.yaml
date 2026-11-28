@@ -1,5 +1,5 @@
 # generated from sdc v1
-# contract digest slice-sha256/2:927c95cf67654ef176bd74ba8c1983dfedbff0188620ffb5bc38d93e23e69138
+# contract digest slice-sha256/2:e8191056c67a3b35409b82fa3db20c8ff9eee081d19e83778506f1db595217d5
 # do not edit: regenerate with `ess generate`
 openapi: 3.1.0
 info:
@@ -17,7 +17,7 @@ info:
   x-ess-provenance:
     system: sdc
     specification_version: v1
-    contract_digest: slice-sha256/2:927c95cf67654ef176bd74ba8c1983dfedbff0188620ffb5bc38d93e23e69138
+    contract_digest: slice-sha256/2:e8191056c67a3b35409b82fa3db20c8ff9eee081d19e83778506f1db595217d5
   x-ess-reached-by: network
 tags:
 - name: daemon
@@ -119,7 +119,7 @@ paths:
     post:
       operationId: sdc.daemon.CancelRun
       summary: Cancel a run
-      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only.'
+      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only. For a run that started on a managed route with a price_per_hour_micro_usd the daemon writes the run event `runbook.route-pod-time` (see EventKind) just before the run is Cancelled, up to that instant.'
       tags:
       - daemon
       x-ess-may-invoke:
@@ -1233,7 +1233,7 @@ components:
       additionalProperties: false
     sdc.daemon.CancelRun.Input:
       title: Cancel a run input
-      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only.'
+      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only. For a run that started on a managed route with a price_per_hour_micro_usd the daemon writes the run event `runbook.route-pod-time` (see EventKind) just before the run is Cancelled, up to that instant.'
       x-ess-name: sdc.daemon.CancelRun
       x-ess-kind: command-input
       type: object
@@ -2406,7 +2406,7 @@ components:
       type: string
     sdc.daemon.EventKind:
       title: EventKind
-      description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). Not a closed set for the runtime''s own kinds.'
+      description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). The daemon also writes runbook.route-pod-time just before a run that started on a managed route with a price_per_hour_micro_usd leaves its live states (CancelRun, EndRun, EndOrphanedRun), one per such route of the run, in order of route name; record: route, pod_millis, share_millis, price_per_hour_micro_usd and cost_micro_usd over the run''s whole window, and days, one sdc.daemon.PodDay for each UTC day in which the run used the pod, oldest first. Not a closed set for the runtime''s own kinds.'
       x-ess-name: sdc.daemon.EventKind
       x-ess-kind: newtype
       type: string
@@ -2828,6 +2828,61 @@ components:
       - error
       - payload
       type: object
+    sdc.daemon.PodDay:
+      title: PodDay
+      description: 'One UTC day''s part of a run''s pod time on a priced managed route, computed as the day''s figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run''s window, each run''s share is taken over that window and its cost rounded up. The day entry is the figure the day''s cap counts. The entries of a run summed may differ from its totals: each entry''s cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days'' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.'
+      x-ess-name: sdc.daemon.PodDay
+      x-ess-kind: struct
+      type: object
+      properties:
+        day:
+          description: The UTC date, `YYYY-MM-DD`.
+          type: string
+        pod_millis:
+          description: The milliseconds of the day in which the run used the pod, 1 or more.
+          type: integer
+        share_millis:
+          description: 'The run''s share of the pod''s time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.'
+          type: integer
+        cost_micro_usd:
+          description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+          type: integer
+      required:
+      - day
+      - pod_millis
+      - share_millis
+      - cost_micro_usd
+      additionalProperties: false
+    sdc.daemon.PodTime:
+      title: PodTime
+      description: 'A live run''s pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon''s clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).'
+      x-ess-name: sdc.daemon.PodTime
+      x-ess-kind: struct
+      type: object
+      properties:
+        route:
+          $ref: '#/components/schemas/sdc.daemon.RouteName'
+        pod_millis:
+          description: 'The milliseconds from the run''s start in which it used the pod: the pod read ready while the run lived.'
+          type: integer
+        share_millis:
+          description: The run's share of the pod's time over its whole window.
+          type: integer
+        cost_micro_usd:
+          description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+          type: integer
+        days:
+          description: One entry for each UTC day in which the run used the pod, oldest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodDay'
+      required:
+      - route
+      - pod_millis
+      - share_millis
+      - cost_micro_usd
+      - days
+      additionalProperties: false
     sdc.daemon.ProductFile:
       title: ProductFile
       description: 'One file of a run''s work/ directory as the listing names it: a regular file with one name, reached through no link.'
@@ -3287,6 +3342,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
         step_in_flight:
           $ref: '#/components/schemas/sdc.daemon.StepInFlight'
         model_routes:
@@ -3468,6 +3527,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3534,6 +3597,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3600,6 +3667,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3666,6 +3737,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -5176,7 +5251,7 @@ x-ess-entities:
     type: string
   sdc.daemon.EventKind:
     title: EventKind
-    description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). Not a closed set for the runtime''s own kinds.'
+    description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). The daemon also writes runbook.route-pod-time just before a run that started on a managed route with a price_per_hour_micro_usd leaves its live states (CancelRun, EndRun, EndOrphanedRun), one per such route of the run, in order of route name; record: route, pod_millis, share_millis, price_per_hour_micro_usd and cost_micro_usd over the run''s whole window, and days, one sdc.daemon.PodDay for each UTC day in which the run used the pod, oldest first. Not a closed set for the runtime''s own kinds.'
     x-ess-name: sdc.daemon.EventKind
     x-ess-kind: newtype
     type: string
@@ -5324,6 +5399,61 @@ x-ess-entities:
     - managed
     - hosted
     - local
+  sdc.daemon.PodDay:
+    title: PodDay
+    description: 'One UTC day''s part of a run''s pod time on a priced managed route, computed as the day''s figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run''s window, each run''s share is taken over that window and its cost rounded up. The day entry is the figure the day''s cap counts. The entries of a run summed may differ from its totals: each entry''s cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days'' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.'
+    x-ess-name: sdc.daemon.PodDay
+    x-ess-kind: struct
+    type: object
+    properties:
+      day:
+        description: The UTC date, `YYYY-MM-DD`.
+        type: string
+      pod_millis:
+        description: The milliseconds of the day in which the run used the pod, 1 or more.
+        type: integer
+      share_millis:
+        description: 'The run''s share of the pod''s time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.'
+        type: integer
+      cost_micro_usd:
+        description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+        type: integer
+    required:
+    - day
+    - pod_millis
+    - share_millis
+    - cost_micro_usd
+    additionalProperties: false
+  sdc.daemon.PodTime:
+    title: PodTime
+    description: 'A live run''s pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon''s clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).'
+    x-ess-name: sdc.daemon.PodTime
+    x-ess-kind: struct
+    type: object
+    properties:
+      route:
+        $ref: '#/x-ess-entities/sdc.daemon.RouteName'
+      pod_millis:
+        description: 'The milliseconds from the run''s start in which it used the pod: the pod read ready while the run lived.'
+        type: integer
+      share_millis:
+        description: The run's share of the pod's time over its whole window.
+        type: integer
+      cost_micro_usd:
+        description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+        type: integer
+      days:
+        description: One entry for each UTC day in which the run used the pod, oldest first.
+        type: array
+        items:
+          $ref: '#/x-ess-entities/sdc.daemon.PodDay'
+    required:
+    - route
+    - pod_millis
+    - share_millis
+    - cost_micro_usd
+    - days
+    additionalProperties: false
   sdc.daemon.ProductFile:
     title: ProductFile
     description: 'One file of a run''s work/ directory as the listing names it: a regular file with one name, reached through no link.'
@@ -5510,6 +5640,11 @@ x-ess-entities:
       failure:
         description: 'Why the run failed to start; absent in every other state of the row. The view `run` also gives here what failed a run after it started: the reason of its run event `runbook.runtime-failed` or `runbook.step-failed`.'
         type: string
+      pod_time:
+        description: 'For a live run that has started and takes a managed route with a price_per_hour_micro_usd (as its route or a route of a role): one entry per such route, in order of route name, with the run''s pod time up to the daemon''s clock (sdc.daemon.PodTime), computed as the run event runbook.route-pod-time computes it, so the figures equal the event''s when the run ends at that instant. Absent for a run that is not live (its figures are its event), has not started, or takes no such route. No command of the language sets it: the daemon reads it from the journal when the view is read.'
+        type: array
+        items:
+          $ref: '#/x-ess-entities/sdc.daemon.PodTime'
       step_in_flight:
         $ref: '#/x-ess-entities/sdc.daemon.StepInFlight'
         description: 'The step whose program runs now, while the run is Running; absent otherwise (no program runs, the run waits, ended, was cancelled, or the daemon started again). No command of the language sets it: the daemon keeps it in its process from the run event `runbook.action-started` until the program ends, like the rows of Runbook, and a restarted daemon has none.'
