@@ -80,9 +80,18 @@ fn catalog(l: &Live, gw: &Standin, home: &Path) -> Value {
     }
     members_of("DelegationTerms", &row["delegation"]);
     row["delegation"]["members"].as_array().unwrap().iter().for_each(|m| members_of("DelegateMember", m));
+    // the gateway's address is in `gateways` alone, by name; no token, token file or its path anywhere
+    row["gateways"].as_array().unwrap().iter().for_each(|g| members_of("CatalogGateway", g));
+    assert_eq!(row["gateways"], json!([{"name": "default", "base_url": gw.base_url}]), "{row}");
     let text = row.to_string();
-    for value in [TOKEN, gw.base_url.as_str(), "127.0.0.1", "gateway-token", home.to_str().unwrap(), l.dir.to_str().unwrap()] {
+    for value in [TOKEN, "gateway-token", "token_file", home.to_str().unwrap(), l.dir.to_str().unwrap()] {
         assert!(!text.contains(value), "{value} is in the catalog: {text}");
+    }
+    let mut rest = row.clone();
+    rest.as_object_mut().unwrap().remove("gateways");
+    let rest = rest.to_string();
+    for value in [gw.base_url.as_str(), "127.0.0.1"] {
+        assert!(!rest.contains(value), "{value} is in the catalog outside gateways: {rest}");
     }
     row
 }
@@ -156,7 +165,7 @@ fn the_catalog_of_a_daemon_with_two_routes_and_two_runbooks_lists_both_of_each_w
     let members: Vec<(String, bool)> = d["members"].as_array().unwrap().iter().map(|m| (m["name"].as_str().unwrap().to_owned(), m["required"].as_bool().unwrap())).collect();
     assert_eq!(
         members,
-        [("request", true), ("model_route", false), ("protocol", false), ("workspace", false), ("workspace_exclude", false), ("settings", false), ("session_id", false), ("idempotency_key", false), ("serial_key", false), ("repository", false)].map(|(n, r)| (n.to_owned(), r)),
+        [("request", true), ("model_route", false), ("protocol", false), ("workspace", false), ("context_id", false), ("workspace_exclude", false), ("settings", false), ("session_id", false), ("idempotency_key", false), ("serial_key", false), ("repository", false)].map(|(n, r)| (n.to_owned(), r)),
         "{d}"
     );
     let key = d["members"].as_array().unwrap().iter().find(|m| m["name"] == "idempotency_key").unwrap();

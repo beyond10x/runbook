@@ -5,13 +5,13 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:7335b785dfac1746a0833b87b5627986ded79ab306f05bb410c3b7fd2ffc86fd",
+    "contract_digest": "slice-sha256/2:eb2ab988240344e7b27dca620660b1b1415ba8b93c28ed499696f14b2aa76fc2",
     "regenerate": "ess generate"
   },
   "$defs": {
     "sdc.daemon.CatalogRoute": {
       "title": "CatalogRoute",
-      "description": "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it beside its address: the prices and the wait, and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. No address, token or token file.",
+      "description": "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it: the prices, the pod's price per hour and the wait, and whether its wake is on and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. A route holds no address: the address of its gateway is in the catalog's `gateways`, by the name `gateway` gives. No token, token file or path of one.",
       "x-ess-name": "sdc.daemon.CatalogRoute",
       "x-ess-kind": "struct",
       "type": "object",
@@ -57,9 +57,17 @@
           "description": "The same per million output tokens.",
           "type": "integer"
         },
+        "price_per_hour_micro_usd": {
+          "description": "The route's price_per_hour_micro_usd: what an hour of its pod's time books against its wake cap. Present for a managed route that declares it, else absent; the row of the view Routes names no price.",
+          "type": "integer"
+        },
         "start_wait_seconds": {
           "description": "As in the view Routes, which it is taken from: how long a run waits for the route's model to be ready; absent when the file sets none.",
           "type": "integer"
+        },
+        "wake_on_submit": {
+          "description": "As in the view Routes: the route's wake_on_submit.",
+          "type": "boolean"
         },
         "wake_booked_micro_usd": {
           "description": "As in the view Routes: what the route's wakes booked on the day of the daemon's clock.",

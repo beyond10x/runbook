@@ -3,8 +3,8 @@
     "suite_version": "ess-conformance/34",
     "system": "sdc",
     "specification_version": "v1",
-    "spec_digest": "a32cab9ae7877a4ae8841938e1ce911559411b8f19489b62ece2d1bacca79729",
-    "contract_digest": "c7d60ade509a8dc8435f058fd46014de90be6f9cae8807b244c660ff3a46d695",
+    "spec_digest": "9955cc2658412c2bee281c6b48d78615d4e34294bbded53d789c318f753b689d",
+    "contract_digest": "e0999a7540353edc1f952df7c74a5fb334409547bfd91fde9e29ce086cc553c4",
     "scenario_initial_state": "empty"
   },
   "scenarios": {
@@ -338,6 +338,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -663,6 +667,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -684,6 +692,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -1160,6 +1176,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -1181,6 +1201,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -1834,6 +1862,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -1855,6 +1887,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -2746,6 +2786,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -2783,6 +2827,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -3239,6 +3291,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -3256,6 +3312,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -4066,6 +4130,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -4708,6 +4776,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -5450,6 +5522,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -6159,6 +6235,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -6192,6 +6272,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -6856,6 +6944,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -6873,6 +6965,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -7268,6 +7368,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -7289,6 +7393,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -7953,6 +8065,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -7982,6 +8098,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -8666,6 +8790,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -9166,6 +9294,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -9187,6 +9319,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -9848,6 +9988,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -9877,6 +10021,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -10270,6 +10422,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -10287,6 +10443,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -11408,6 +11572,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -11433,6 +11601,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",

@@ -1,5 +1,5 @@
 # generated from sdc v1
-# contract digest slice-sha256/2:927c95cf67654ef176bd74ba8c1983dfedbff0188620ffb5bc38d93e23e69138
+# contract digest slice-sha256/2:f11b390b3538afc3676b4f14ef0a9ccf2f20ac2b286a3eeffdcbc0270ee40680
 # do not edit: regenerate with `ess generate`
 openapi: 3.1.0
 info:
@@ -17,7 +17,7 @@ info:
   x-ess-provenance:
     system: sdc
     specification_version: v1
-    contract_digest: slice-sha256/2:927c95cf67654ef176bd74ba8c1983dfedbff0188620ffb5bc38d93e23e69138
+    contract_digest: slice-sha256/2:f11b390b3538afc3676b4f14ef0a9ccf2f20ac2b286a3eeffdcbc0270ee40680
   x-ess-reached-by: network
 tags:
 - name: daemon
@@ -119,7 +119,7 @@ paths:
     post:
       operationId: sdc.daemon.CancelRun
       summary: Cancel a run
-      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only.'
+      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only. For a run that started on a managed route with a price_per_hour_micro_usd the daemon writes the run event `runbook.route-pod-time` (see EventKind) just before the run is Cancelled, up to that instant.'
       tags:
       - daemon
       x-ess-may-invoke:
@@ -328,15 +328,17 @@ paths:
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.no-session.Response'
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.session-closed.Response'
         '422':
-          description: 'Outcomes `intake-too-large`, `route-refused`, `no-runbook`, `context-outside-roots` and `repository-refused`: the request was understood and refused on domain grounds. The body names the declared error and carries whatever that error declares.'
+          description: 'Outcomes `intake-too-large`, `route-refused`, `no-runbook`, `context-outside-roots`, `no-such-context`, `context-taken` and `repository-refused`: the request was understood and refused on domain grounds. The body names the declared error and carries whatever that error declares.'
           content:
             application/json:
               schema:
                 discriminator:
                   mapping:
                     context-outside-roots: '#/components/schemas/sdc.daemon.Delegate.context-outside-roots.Response'
+                    context-taken: '#/components/schemas/sdc.daemon.Delegate.context-taken.Response'
                     intake-too-large: '#/components/schemas/sdc.daemon.Delegate.intake-too-large.Response'
                     no-runbook: '#/components/schemas/sdc.daemon.Delegate.no-runbook.Response'
+                    no-such-context: '#/components/schemas/sdc.daemon.Delegate.no-such-context.Response'
                     repository-refused: '#/components/schemas/sdc.daemon.Delegate.repository-refused.Response'
                     route-refused: '#/components/schemas/sdc.daemon.Delegate.route-refused.Response'
                   propertyName: outcome
@@ -345,6 +347,8 @@ paths:
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.route-refused.Response'
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.no-runbook.Response'
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.context-outside-roots.Response'
+                - $ref: '#/components/schemas/sdc.daemon.Delegate.no-such-context.Response'
+                - $ref: '#/components/schemas/sdc.daemon.Delegate.context-taken.Response'
                 - $ref: '#/components/schemas/sdc.daemon.Delegate.repository-refused.Response'
         '501':
           description: 'No declared outcome: the realization is unfinished. Either a port this command runs reported an unmet obligation, and nothing was written: `committed` is `false`. Or the command''s effect was committed and delivering what this command published to a binding failed: `committed` is `true`, the effect and its events stand, and each binding whose delivery failed keeps its event and is attempted again on a later delivery, while no other binding receives it twice. Do not retry: after a failed delivery a retry performs the command a second time.'
@@ -499,21 +503,25 @@ paths:
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.below-floor.Response'
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.session-closed.Response'
         '422':
-          description: 'Outcomes `intake-too-large`, `no-runbook`, `context-outside-roots` and `route-refused`: the request was understood and refused on domain grounds. The body names the declared error and carries whatever that error declares.'
+          description: 'Outcomes `intake-too-large`, `no-runbook`, `context-outside-roots`, `no-such-context`, `context-taken` and `route-refused`: the request was understood and refused on domain grounds. The body names the declared error and carries whatever that error declares.'
           content:
             application/json:
               schema:
                 discriminator:
                   mapping:
                     context-outside-roots: '#/components/schemas/sdc.daemon.SubmitRun.context-outside-roots.Response'
+                    context-taken: '#/components/schemas/sdc.daemon.SubmitRun.context-taken.Response'
                     intake-too-large: '#/components/schemas/sdc.daemon.SubmitRun.intake-too-large.Response'
                     no-runbook: '#/components/schemas/sdc.daemon.SubmitRun.no-runbook.Response'
+                    no-such-context: '#/components/schemas/sdc.daemon.SubmitRun.no-such-context.Response'
                     route-refused: '#/components/schemas/sdc.daemon.SubmitRun.route-refused.Response'
                   propertyName: outcome
                 oneOf:
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.intake-too-large.Response'
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.no-runbook.Response'
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.context-outside-roots.Response'
+                - $ref: '#/components/schemas/sdc.daemon.SubmitRun.no-such-context.Response'
+                - $ref: '#/components/schemas/sdc.daemon.SubmitRun.context-taken.Response'
                 - $ref: '#/components/schemas/sdc.daemon.SubmitRun.route-refused.Response'
         '501':
           description: 'No declared outcome: the realization is unfinished. Either a port this command runs reported an unmet obligation, and nothing was written: `committed` is `false`. Or the command''s effect was committed and delivering what this command published to a binding failed: `committed` is `true`, the effect and its events stand, and each binding whose delivery failed keeps its event and is attempted again on a later delivery, while no other binding receives it twice. Do not retry: after a failed delivery a retry performs the command a second time.'
@@ -558,7 +566,7 @@ paths:
     get:
       operationId: sdc.daemon.Catalog
       summary: What a delegation may name
-      description: 'What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices and wait of the daemon''s file. `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon''s admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. No address, token, token file or path of the host is in the row.'
+      description: 'What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices, the pod''s price per hour, the wait and whether the wake is on of the daemon''s file. `gateways`: each gateway the file declares, by name, with its address (base_url). `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon''s admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. The addresses of the gateways are in `gateways`, by name, and nowhere else in the row; no token, token file or path of one, and no path of the host, is in the row.'
       tags:
       - daemon
       x-ess-consistency: read_your_writes
@@ -751,7 +759,7 @@ paths:
     get:
       operationId: sdc.daemon.Routes
       summary: Model routes
-      description: 'The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route''s start_wait_seconds when the daemon''s file declares it. A managed route''s row also answers what its wake cap counts on the day of the daemon''s clock (wake_booked_micro_usd, wake_cap_micro_usd, wake_cost_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day''s last spend-ceiling answer (ceiling_refused_at), the day''s last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route''s daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row.'
+      description: 'The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route''s start_wait_seconds when the daemon''s file declares it. A managed route''s row answers the wake keys its file sets, with a wake cap or without (wake_on_submit, also as false beside a wake cap; wake_cost_micro_usd), and what its wake cap counts on the day of the daemon''s clock (wake_booked_micro_usd, wake_cap_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day''s last spend-ceiling answer (ceiling_refused_at), the day''s last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route''s daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row.'
       tags:
       - daemon
       x-ess-consistency: read_your_writes
@@ -1233,7 +1241,7 @@ components:
       additionalProperties: false
     sdc.daemon.CancelRun.Input:
       title: Cancel a run input
-      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only.'
+      description: 'Cancel a run that has not ended: Submitted, WaitingOnKey, WaitingForRoute, Running or WaitingOnDecision (a cancel of a run that waits on its serial key takes it out of the key''s queue; a cancel of the run that holds the key lets the next take it once the runtime let the cancelled run go: its program in flight and its model call ended). The daemon stops the run in the runtime; a run that ended, was cancelled or failed to start is refused. In the same step the run''s Open decision requests move to Withdrawn (the outcome''s `affects` entry): no WithdrawDecision follows, and an answer to such a request is refused as DecisionWithdrawn. The daemon also writes the run event `runbook.cancel-requested` (an event of the daemon''s own, see SubmitRun) just before the run is Cancelled; the language cannot write a RunEvent from this command (an outcome creates or moves rows of one entity and its `affects` entries move rows, they do not create them), so the event is stated here and read through the event views only. For a run that started on a managed route with a price_per_hour_micro_usd the daemon writes the run event `runbook.route-pod-time` (see EventKind) just before the run is Cancelled, up to that instant.'
       x-ess-name: sdc.daemon.CancelRun
       x-ess-kind: command-input
       type: object
@@ -1388,7 +1396,7 @@ components:
       type: object
     sdc.daemon.Catalog.Row:
       title: What a delegation may name row
-      description: 'What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices and wait of the daemon''s file. `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon''s admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. No address, token, token file or path of the host is in the row.'
+      description: 'What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices, the pod''s price per hour, the wait and whether the wake is on of the daemon''s file. `gateways`: each gateway the file declares, by name, with its address (base_url). `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon''s admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. The addresses of the gateways are in `gateways`, by name, and nowhere else in the row; no token, token file or path of one, and no path of the host, is in the row.'
       x-ess-name: sdc.daemon.Catalog
       x-ess-kind: view-row
       type: object
@@ -1397,6 +1405,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/sdc.daemon.CatalogRoute'
+        gateways:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.CatalogGateway'
         runbooks:
           type: array
           items:
@@ -1405,12 +1417,30 @@ components:
           $ref: '#/components/schemas/sdc.daemon.DelegationTerms'
       required:
       - routes
+      - gateways
       - runbooks
       - delegation
       additionalProperties: false
+    sdc.daemon.CatalogGateway:
+      title: CatalogGateway
+      description: 'A gateway the daemon''s file declares, as the catalog lists it: its name and its address. No token, token file or path of one: the daemon holds a gateway''s token apart from its address.'
+      x-ess-name: sdc.daemon.CatalogGateway
+      x-ess-kind: struct
+      type: object
+      properties:
+        name:
+          description: 'The gateway''s name in the daemon''s file ([gateways.<name>]; a lone [gateway] table is `default`): the name the member `gateway` of a route gives.'
+          type: string
+        base_url:
+          description: The gateway's base_url as the file declares it. The daemon refuses at its start an address with user information, a query or a fragment, so it carries no credential there; its path is not checked.
+          type: string
+      required:
+      - name
+      - base_url
+      additionalProperties: false
     sdc.daemon.CatalogRoute:
       title: CatalogRoute
-      description: 'A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon''s file declares of it beside its address: the prices and the wait, and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. No address, token or token file.'
+      description: 'A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon''s file declares of it: the prices, the pod''s price per hour and the wait, and whether its wake is on and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. A route holds no address: the address of its gateway is in the catalog''s `gateways`, by the name `gateway` gives. No token, token file or path of one.'
       x-ess-name: sdc.daemon.CatalogRoute
       x-ess-kind: struct
       type: object
@@ -1444,9 +1474,15 @@ components:
         price_out_micro_usd_per_mtok:
           description: The same per million output tokens.
           type: integer
+        price_per_hour_micro_usd:
+          description: 'The route''s price_per_hour_micro_usd: what an hour of its pod''s time books against its wake cap. Present for a managed route that declares it, else absent; the row of the view Routes names no price.'
+          type: integer
         start_wait_seconds:
           description: 'As in the view Routes, which it is taken from: how long a run waits for the route''s model to be ready; absent when the file sets none.'
           type: integer
+        wake_on_submit:
+          description: 'As in the view Routes: the route''s wake_on_submit.'
+          type: boolean
         wake_booked_micro_usd:
           description: 'As in the view Routes: what the route''s wakes booked on the day of the daemon''s clock.'
           type: integer
@@ -1682,6 +1718,12 @@ components:
       enum:
       - submit
       - daemon-default
+    sdc.daemon.ContextId:
+      title: ContextId
+      description: 'The id of a context a client uploaded (story a-dispatch-uploads-its-context): a UUID the daemon mints, as it mints run ids, and answers to `POST /daemon/commands/upload-context`, `{"context_id": "<id>"}` (201). That route is outside this specification: its body is a plain tar archive (`Content-Type: application/x-tar`, as `git archive --format=tar` makes it; no gzip), not JSON, so it is documented in docs/daemon-api.md ("An uploaded context"), as the security floor''s 401, 403 and 415 are; it goes through the same token as every client command. Its body has its own limit, `context_upload_limit_bytes` of runbook.toml (default 64 MiB), refused 413 as an over-long body of a command is. The daemon checks every entry before it keeps the upload under its state directory (`contexts/<id>/`), and a refusal is 400 `{refused, message}` with one of the codes `context-not-tar` (the first 512-byte block is no tar header: a gzip body, an empty body, a checksum that does not hold, no ustar magic), `context-archive-unreadable` (an archive that starts well and then fails: a truncated block, a bad checksum later), `context-entry-refused` (the entry and its kind named: an absolute path, a `..` or empty part, a NUL, a path over 4096 bytes or a name over 255, a link whose target is absolute or leaves the tree, a hard link to no earlier entry, an entry through an earlier link, a device, a fifo, a sparse entry or any type that is not a file, a directory or a link, a path twice), `context-path-too-deep` (a path of more than 256 names, the entry and the bound named) or `context-upload-over-bound` (more entries than `[delegation] copy_max_entries` or more unpacked bytes than `copy_max_bytes`, counting every entry and byte the upload stores, `.git` and the daemon''s excluded paths included, so its count is at least the copy''s); nothing is kept then. The upload is stored with directories 0700, files 0700 when the archive gave any execute bit and else 0600, no set-id or sticky bit, and the run''s workspace carries those modes. SubmitRun and Delegate name the id in `context_id`, in place of `context_path` and `workspace`: both given is refused 400 `context-given-twice` before anything is written; an id that names no upload (unknown, expired, or taken by a run that copied it or ended) is refused no-such-context, and one a live run holds context-taken. A context id is the daemon''s own directory and is not held against the context roots. The run copies the upload into its workspace as it copies a ContextPath, and the daemon removes the upload after that copy (also when it failed), when the run ended or was cancelled before it copied, and an upload no run took one hour of the daemon''s clock after it was made; the sweep runs at each upload and at the daemon''s start, and an expired id is refused whether or not the sweep has run.'
+      x-ess-name: sdc.daemon.ContextId
+      x-ess-kind: newtype
+      type: string
     sdc.daemon.ContextOutsideRoots.Error:
       title: ContextOutsideRoots payload
       description: 'The context directory does not lie under any of the daemon''s context roots (runbook serve --context-root), or the daemon has none: the run was not submitted. The handler checks the path against the host and reports the fact in `context_inside_roots`.'
@@ -1700,6 +1742,18 @@ components:
       x-ess-name: sdc.daemon.ContextPath
       x-ess-kind: newtype
       type: string
+    sdc.daemon.ContextTaken.Error:
+      title: ContextTaken payload
+      description: 'A live run holds the uploaded context and has not copied it yet (ContextId): one upload goes to one run. Nothing was submitted, and the run that holds it is unaffected. The handler reports the fact in `context_free`.'
+      x-ess-name: sdc.daemon.ContextTaken
+      x-ess-kind: error-payload
+      type: object
+      properties:
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+      required:
+      - context_id
+      additionalProperties: false
     sdc.daemon.DaemonConfiguration.Response:
       additionalProperties: false
       description: The rows of `sdc.daemon.DaemonConfiguration`.
@@ -1927,6 +1981,9 @@ components:
         workspace:
           $ref: '#/components/schemas/sdc.daemon.ContextPath'
           description: 'A directory under one of the daemon''s context roots: its files are copied into the run''s workspace before the run starts, without .git and the exclude list, within the bounds (ContextPath).'
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: 'An uploaded context (ContextId), in place of workspace: copied into the run''s workspace as a workspace is. Both given is refused 400 `context-given-twice` before anything is written; neither is a delegation without a workspace. Not held against the context roots.'
         workspace_exclude:
           description: Names or relative paths the copy of the workspace leaves out besides the daemon's exclude list, as a submit's (SubmitRun).
           type: array
@@ -1976,6 +2033,12 @@ components:
           type: boolean
         repository_allowed:
           description: 'The handler''s fact: true when the delegation names no repository, or names an entry of the daemon''s runbook.toml by its name, with no protocol other than delegation-change, at the level local, and the entry''s base names a commit of its checkout.'
+          type: boolean
+        context_known:
+          description: 'The handler''s fact, as a submit''s (SubmitRun): true when the delegation names no context_id, or names an upload the daemon holds.'
+          type: boolean
+        context_free:
+          description: 'The handler''s fact, as a submit''s (SubmitRun): true when the delegation names no context_id, or no live run holds the upload it names.'
           type: boolean
         daemon_id:
           $ref: '#/components/schemas/sdc.daemon.DaemonId'
@@ -2040,6 +2103,29 @@ components:
           description: Which declared outcome the command took.
         payload:
           $ref: '#/components/schemas/sdc.daemon.ContextOutsideRoots.Error'
+        published:
+          description: 'Every event this branch published, in publication order: its qualified name and its payload.'
+          maxItems: 0
+          type: array
+      required:
+      - outcome
+      - published
+      - error
+      - payload
+      type: object
+    sdc.daemon.Delegate.context-taken.Response:
+      additionalProperties: false
+      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, as a submit''s (SubmitRun). Taken when `(defined(context_free) and context_free == false)` holds of the input.'
+      properties:
+        error:
+          const: sdc.daemon.ContextTaken
+          description: 'A live run holds the uploaded context and has not copied it yet (ContextId): one upload goes to one run. Nothing was submitted, and the run that holds it is unaffected. The handler reports the fact in `context_free`.'
+          type: string
+        outcome:
+          const: context-taken
+          description: Which declared outcome the command took.
+        payload:
+          $ref: '#/components/schemas/sdc.daemon.ContextTaken.Error'
         published:
           description: 'Every event this branch published, in publication order: its qualified name and its payload.'
           maxItems: 0
@@ -2172,6 +2258,29 @@ components:
           description: Which declared outcome the command took.
         payload:
           $ref: '#/components/schemas/sdc.daemon.NoSuchSession.Error'
+        published:
+          description: 'Every event this branch published, in publication order: its qualified name and its payload.'
+          maxItems: 0
+          type: array
+      required:
+      - outcome
+      - published
+      - error
+      - payload
+      type: object
+    sdc.daemon.Delegate.no-such-context.Response:
+      additionalProperties: false
+      description: 'The context id names no upload the daemon holds: nothing was submitted, as a submit''s (SubmitRun); a delegation that repeats an idempotency key already used is not asked about. Taken when `(defined(context_known) and context_known == false)` holds of the input.'
+      properties:
+        error:
+          const: sdc.daemon.NoSuchContext
+          description: 'The context id names no upload the daemon holds (ContextId): none was made under it, it is older than one hour of the daemon''s clock and no run took it, or a run took it and has copied it or ended. Nothing was submitted. The handler looks the upload up under its state directory and reports the fact in `context_known`.'
+          type: string
+        outcome:
+          const: no-such-context
+          description: Which declared outcome the command took.
+        payload:
+          $ref: '#/components/schemas/sdc.daemon.NoSuchContext.Error'
         published:
           description: 'Every event this branch published, in publication order: its qualified name and its payload.'
           maxItems: 0
@@ -2406,7 +2515,7 @@ components:
       type: string
     sdc.daemon.EventKind:
       title: EventKind
-      description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). Not a closed set for the runtime''s own kinds.'
+      description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). The daemon also writes runbook.route-pod-time just before a run that started on a managed route with a price_per_hour_micro_usd leaves its live states (CancelRun, EndRun, EndOrphanedRun), one per such route of the run, in order of route name; record: route, pod_millis, share_millis, price_per_hour_micro_usd and cost_micro_usd over the run''s whole window, and days, one sdc.daemon.PodDay for each UTC day in which the run used the pod, oldest first. Not a closed set for the runtime''s own kinds.'
       x-ess-name: sdc.daemon.EventKind
       x-ess-kind: newtype
       type: string
@@ -2644,6 +2753,18 @@ components:
       - managed
       - hosted
       - local
+    sdc.daemon.NoSuchContext.Error:
+      title: NoSuchContext payload
+      description: 'The context id names no upload the daemon holds (ContextId): none was made under it, it is older than one hour of the daemon''s clock and no run took it, or a run took it and has copied it or ended. Nothing was submitted. The handler looks the upload up under its state directory and reports the fact in `context_known`.'
+      x-ess-name: sdc.daemon.NoSuchContext
+      x-ess-kind: error-payload
+      type: object
+      properties:
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+      required:
+      - context_id
+      additionalProperties: false
     sdc.daemon.NoSuchDaemon.Error:
       title: NoSuchDaemon payload
       description: No daemon was started under this id.
@@ -2828,6 +2949,61 @@ components:
       - error
       - payload
       type: object
+    sdc.daemon.PodDay:
+      title: PodDay
+      description: 'One UTC day''s part of a run''s pod time on a priced managed route, computed as the day''s figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run''s window, each run''s share is taken over that window and its cost rounded up. The day entry is the figure the day''s cap counts. The entries of a run summed may differ from its totals: each entry''s cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days'' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.'
+      x-ess-name: sdc.daemon.PodDay
+      x-ess-kind: struct
+      type: object
+      properties:
+        day:
+          description: The UTC date, `YYYY-MM-DD`.
+          type: string
+        pod_millis:
+          description: The milliseconds of the day in which the run used the pod, 1 or more.
+          type: integer
+        share_millis:
+          description: 'The run''s share of the pod''s time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.'
+          type: integer
+        cost_micro_usd:
+          description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+          type: integer
+      required:
+      - day
+      - pod_millis
+      - share_millis
+      - cost_micro_usd
+      additionalProperties: false
+    sdc.daemon.PodTime:
+      title: PodTime
+      description: 'A live run''s pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon''s clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).'
+      x-ess-name: sdc.daemon.PodTime
+      x-ess-kind: struct
+      type: object
+      properties:
+        route:
+          $ref: '#/components/schemas/sdc.daemon.RouteName'
+        pod_millis:
+          description: 'The milliseconds from the run''s start in which it used the pod: the pod read ready while the run lived.'
+          type: integer
+        share_millis:
+          description: The run's share of the pod's time over its whole window.
+          type: integer
+        cost_micro_usd:
+          description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+          type: integer
+        days:
+          description: One entry for each UTC day in which the run used the pod, oldest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodDay'
+      required:
+      - route
+      - pod_millis
+      - share_millis
+      - cost_micro_usd
+      - days
+      additionalProperties: false
     sdc.daemon.ProductFile:
       title: ProductFile
       description: 'One file of a run''s work/ directory as the listing names it: a regular file with one name, reached through no link.'
@@ -3080,7 +3256,7 @@ components:
       type: object
     sdc.daemon.Routes.Row:
       title: Model routes row
-      description: 'The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route''s start_wait_seconds when the daemon''s file declares it. A managed route''s row also answers what its wake cap counts on the day of the daemon''s clock (wake_booked_micro_usd, wake_cap_micro_usd, wake_cost_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day''s last spend-ceiling answer (ceiling_refused_at), the day''s last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route''s daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row.'
+      description: 'The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route''s start_wait_seconds when the daemon''s file declares it. A managed route''s row answers the wake keys its file sets, with a wake cap or without (wake_on_submit, also as false beside a wake cap; wake_cost_micro_usd), and what its wake cap counts on the day of the daemon''s clock (wake_booked_micro_usd, wake_cap_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day''s last spend-ceiling answer (ceiling_refused_at), the day''s last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route''s daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row.'
       x-ess-name: sdc.daemon.Routes
       x-ess-kind: view-row
       type: object
@@ -3107,6 +3283,8 @@ components:
           type: boolean
         start_wait_seconds:
           type: integer
+        wake_on_submit:
+          type: boolean
         wake_booked_micro_usd:
           type: integer
         wake_cap_micro_usd:
@@ -3274,6 +3452,9 @@ components:
           $ref: '#/components/schemas/sdc.daemon.SerialKey'
         key_wait:
           type: string
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: The uploaded context the run took; absent for any other run (Run).
         submitted_at:
           type: string
           format: date-time
@@ -3287,6 +3468,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
         step_in_flight:
           $ref: '#/components/schemas/sdc.daemon.StepInFlight'
         model_routes:
@@ -3455,6 +3640,9 @@ components:
           $ref: '#/components/schemas/sdc.daemon.SerialKey'
         key_wait:
           type: string
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: The uploaded context the run took; absent for any other run (Run).
         submitted_at:
           type: string
           format: date-time
@@ -3468,6 +3656,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3521,6 +3713,9 @@ components:
           $ref: '#/components/schemas/sdc.daemon.SerialKey'
         key_wait:
           type: string
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: The uploaded context the run took; absent for any other run (Run).
         submitted_at:
           type: string
           format: date-time
@@ -3534,6 +3729,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3587,6 +3786,9 @@ components:
           $ref: '#/components/schemas/sdc.daemon.SerialKey'
         key_wait:
           type: string
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: The uploaded context the run took; absent for any other run (Run).
         submitted_at:
           type: string
           format: date-time
@@ -3600,6 +3802,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3653,6 +3859,9 @@ components:
           $ref: '#/components/schemas/sdc.daemon.SerialKey'
         key_wait:
           type: string
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: The uploaded context the run took; absent for any other run (Run).
         submitted_at:
           type: string
           format: date-time
@@ -3666,6 +3875,10 @@ components:
           $ref: '#/components/schemas/sdc.daemon.RunOutcome'
         failure:
           type: string
+        pod_time:
+          type: array
+          items:
+            $ref: '#/components/schemas/sdc.daemon.PodTime'
       required:
       - run_id
       - runbook_id
@@ -3928,6 +4141,9 @@ components:
           type: string
         context_path:
           $ref: '#/components/schemas/sdc.daemon.ContextPath'
+        context_id:
+          $ref: '#/components/schemas/sdc.daemon.ContextId'
+          description: 'An uploaded context (ContextId), in place of context_path: the run copies it into its workspace as it copies a context_path. Both given is refused 400 `context-given-twice` before anything is written; neither is a run without a context. Not held against the context roots.'
         settings:
           $ref: '#/components/schemas/sdc.daemon.RunSettings'
         confinement:
@@ -3972,6 +4188,12 @@ components:
         runbook_known:
           type: boolean
         context_inside_roots:
+          type: boolean
+        context_known:
+          description: 'The handler''s fact: true when the submit names no context_id, or names an upload the daemon holds that is younger than one hour of its clock or held by a live run (ContextId). A client never sends it. Absent, its guard is false (a scenario without it never takes no-such-context).'
+          type: boolean
+        context_free:
+          description: 'The handler''s fact: true when the submit names no context_id, or no live run holds the upload it names. A client never sends it. Absent, its guard is false, as context_known''s.'
           type: boolean
         daemon_id:
           $ref: '#/components/schemas/sdc.daemon.DaemonId'
@@ -4053,6 +4275,29 @@ components:
           description: Which declared outcome the command took.
         payload:
           $ref: '#/components/schemas/sdc.daemon.ContextOutsideRoots.Error'
+        published:
+          description: 'Every event this branch published, in publication order: its qualified name and its payload.'
+          maxItems: 0
+          type: array
+      required:
+      - outcome
+      - published
+      - error
+      - payload
+      type: object
+    sdc.daemon.SubmitRun.context-taken.Response:
+      additionalProperties: false
+      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, and that run is unaffected. Not asked of a submit that repeats an idempotency key already used, as no-such-context. Taken when `(defined(context_free) and context_free == false)` holds of the input.'
+      properties:
+        error:
+          const: sdc.daemon.ContextTaken
+          description: 'A live run holds the uploaded context and has not copied it yet (ContextId): one upload goes to one run. Nothing was submitted, and the run that holds it is unaffected. The handler reports the fact in `context_free`.'
+          type: string
+        outcome:
+          const: context-taken
+          description: Which declared outcome the command took.
+        payload:
+          $ref: '#/components/schemas/sdc.daemon.ContextTaken.Error'
         published:
           description: 'Every event this branch published, in publication order: its qualified name and its payload.'
           maxItems: 0
@@ -4145,6 +4390,29 @@ components:
           description: Which declared outcome the command took.
         payload:
           $ref: '#/components/schemas/sdc.daemon.NoSuchSession.Error'
+        published:
+          description: 'Every event this branch published, in publication order: its qualified name and its payload.'
+          maxItems: 0
+          type: array
+      required:
+      - outcome
+      - published
+      - error
+      - payload
+      type: object
+    sdc.daemon.SubmitRun.no-such-context.Response:
+      additionalProperties: false
+      description: 'The context id names no upload the daemon holds (unknown, expired, or taken by a run that copied it or ended): nothing was submitted. A submit that repeats an idempotency key already used is not asked about (the handler reports the fact true), so a retry of a submit that took an upload answers its first run (already-submitted). Taken when `(defined(context_known) and context_known == false)` holds of the input.'
+      properties:
+        error:
+          const: sdc.daemon.NoSuchContext
+          description: 'The context id names no upload the daemon holds (ContextId): none was made under it, it is older than one hour of the daemon''s clock and no run took it, or a run took it and has copied it or ended. Nothing was submitted. The handler looks the upload up under its state directory and reports the fact in `context_known`.'
+          type: string
+        outcome:
+          const: no-such-context
+          description: Which declared outcome the command took.
+        payload:
+          $ref: '#/components/schemas/sdc.daemon.NoSuchContext.Error'
         published:
           description: 'Every event this branch published, in publication order: its qualified name and its payload.'
           maxItems: 0
@@ -4585,6 +4853,23 @@ x-ess-entities:
     - CallCapReached
     - WallCapReached
     - Ended
+  sdc.daemon.CatalogGateway:
+    title: CatalogGateway
+    description: 'A gateway the daemon''s file declares, as the catalog lists it: its name and its address. No token, token file or path of one: the daemon holds a gateway''s token apart from its address.'
+    x-ess-name: sdc.daemon.CatalogGateway
+    x-ess-kind: struct
+    type: object
+    properties:
+      name:
+        description: 'The gateway''s name in the daemon''s file ([gateways.<name>]; a lone [gateway] table is `default`): the name the member `gateway` of a route gives.'
+        type: string
+      base_url:
+        description: The gateway's base_url as the file declares it. The daemon refuses at its start an address with user information, a query or a fragment, so it carries no credential there; its path is not checked.
+        type: string
+    required:
+    - name
+    - base_url
+    additionalProperties: false
   sdc.daemon.CatalogId:
     title: CatalogId
     description: 'The catalog as a row of DaemonCatalog: its text is the daemon''s id. A type of its own, not DaemonId, because the row is what the daemon reads of its file, its gateways and its runbooks when a client asks, and not the configuration row.'
@@ -4593,7 +4878,7 @@ x-ess-entities:
     type: string
   sdc.daemon.CatalogRoute:
     title: CatalogRoute
-    description: 'A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon''s file declares of it beside its address: the prices and the wait, and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. No address, token or token file.'
+    description: 'A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon''s file declares of it: the prices, the pod''s price per hour and the wait, and whether its wake is on and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. A route holds no address: the address of its gateway is in the catalog''s `gateways`, by the name `gateway` gives. No token, token file or path of one.'
     x-ess-name: sdc.daemon.CatalogRoute
     x-ess-kind: struct
     type: object
@@ -4627,9 +4912,15 @@ x-ess-entities:
       price_out_micro_usd_per_mtok:
         description: The same per million output tokens.
         type: integer
+      price_per_hour_micro_usd:
+        description: 'The route''s price_per_hour_micro_usd: what an hour of its pod''s time books against its wake cap. Present for a managed route that declares it, else absent; the row of the view Routes names no price.'
+        type: integer
       start_wait_seconds:
         description: 'As in the view Routes, which it is taken from: how long a run waits for the route''s model to be ready; absent when the file sets none.'
         type: integer
+      wake_on_submit:
+        description: 'As in the view Routes: the route''s wake_on_submit.'
+        type: boolean
       wake_booked_micro_usd:
         description: 'As in the view Routes: what the route''s wakes booked on the day of the daemon''s clock.'
         type: integer
@@ -4774,6 +5065,12 @@ x-ess-entities:
     enum:
     - submit
     - daemon-default
+  sdc.daemon.ContextId:
+    title: ContextId
+    description: 'The id of a context a client uploaded (story a-dispatch-uploads-its-context): a UUID the daemon mints, as it mints run ids, and answers to `POST /daemon/commands/upload-context`, `{"context_id": "<id>"}` (201). That route is outside this specification: its body is a plain tar archive (`Content-Type: application/x-tar`, as `git archive --format=tar` makes it; no gzip), not JSON, so it is documented in docs/daemon-api.md ("An uploaded context"), as the security floor''s 401, 403 and 415 are; it goes through the same token as every client command. Its body has its own limit, `context_upload_limit_bytes` of runbook.toml (default 64 MiB), refused 413 as an over-long body of a command is. The daemon checks every entry before it keeps the upload under its state directory (`contexts/<id>/`), and a refusal is 400 `{refused, message}` with one of the codes `context-not-tar` (the first 512-byte block is no tar header: a gzip body, an empty body, a checksum that does not hold, no ustar magic), `context-archive-unreadable` (an archive that starts well and then fails: a truncated block, a bad checksum later), `context-entry-refused` (the entry and its kind named: an absolute path, a `..` or empty part, a NUL, a path over 4096 bytes or a name over 255, a link whose target is absolute or leaves the tree, a hard link to no earlier entry, an entry through an earlier link, a device, a fifo, a sparse entry or any type that is not a file, a directory or a link, a path twice), `context-path-too-deep` (a path of more than 256 names, the entry and the bound named) or `context-upload-over-bound` (more entries than `[delegation] copy_max_entries` or more unpacked bytes than `copy_max_bytes`, counting every entry and byte the upload stores, `.git` and the daemon''s excluded paths included, so its count is at least the copy''s); nothing is kept then. The upload is stored with directories 0700, files 0700 when the archive gave any execute bit and else 0600, no set-id or sticky bit, and the run''s workspace carries those modes. SubmitRun and Delegate name the id in `context_id`, in place of `context_path` and `workspace`: both given is refused 400 `context-given-twice` before anything is written; an id that names no upload (unknown, expired, or taken by a run that copied it or ended) is refused no-such-context, and one a live run holds context-taken. A context id is the daemon''s own directory and is not held against the context roots. The run copies the upload into its workspace as it copies a ContextPath, and the daemon removes the upload after that copy (also when it failed), when the run ended or was cancelled before it copied, and an upload no run took one hour of the daemon''s clock after it was made; the sweep runs at each upload and at the daemon''s start, and an expired id is refused whether or not the sweep has run.'
+    x-ess-name: sdc.daemon.ContextId
+    x-ess-kind: newtype
+    type: string
   sdc.daemon.ContextPath:
     title: ContextPath
     description: 'A directory on the daemon''s host, given as an absolute path. The daemon accepts it only when it lies under one of its context roots (runbook serve --context-root <dir>, repeatable; none given means no context from a path), and copies it into the run''s workspace before the run starts: directories and regular files only, never an entry named .git (a directory, or the file of a linked worktree), never an entry of the exclude list (the daemon''s `[delegation] copy_exclude`, default target/ and node_modules/, and the run''s own workspace_exclude), within `[delegation] copy_max_entries` entries (default 50000) and `copy_max_bytes` bytes (default 268435456). A context over a bound fails the run''s start `context-over-bound: ...` naming the bound, and nothing of it is copied (FailRunStart, outside the language); a copy writes the run event `runbook.context-copied` (record: exclude, the list it applied; entries and bytes, what it copied; skipped, the count of entries it left out).'
@@ -4816,7 +5113,7 @@ x-ess-entities:
     - Up
   sdc.daemon.DaemonCatalog:
     title: DaemonCatalog
-    description: 'What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks'' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook.'
+    description: 'What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the declared gateways by name with their addresses (no token, token file or path of one), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks'' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook.'
     x-ess-name: sdc.daemon.DaemonCatalog
     x-ess-kind: entity
     type: object
@@ -4828,6 +5125,11 @@ x-ess-entities:
         type: array
         items:
           $ref: '#/x-ess-entities/sdc.daemon.CatalogRoute'
+      gateways:
+        description: The declared gateways, in order of name, a gateway no route names too; none when the file declares none.
+        type: array
+        items:
+          $ref: '#/x-ess-entities/sdc.daemon.CatalogGateway'
       runbooks:
         description: The runbooks of the view Runbooks, in order of name.
         type: array
@@ -4840,6 +5142,7 @@ x-ess-entities:
     required:
     - catalog_id
     - routes
+    - gateways
     - runbooks
     - delegation
     - state
@@ -5176,7 +5479,7 @@ x-ess-entities:
     type: string
   sdc.daemon.EventKind:
     title: EventKind
-    description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). Not a closed set for the runtime''s own kinds.'
+    description: 'Open text: the kind of the runtime''s run-log line, copied. Events the daemon writes itself have a kind that starts with `runbook.`, and the command that writes each one declares it: runbook.submitted (SubmitRun), runbook.context-copied (ContextPath), runbook.cancel-requested (CancelRun), runbook.start-failed (FailRunStart), runbook.run-orphaned (EndOrphanedRun), runbook.answer-undeliverable (AnswerDecision) and runbook.runtime-failed (written by the daemon just before it issues EndRun with the outcome runtime-failure), runbook.step-failed (written by the daemon just before it issues EndRun with the outcome `failed: step <action> <end>` (`<end>`: `exit <n>`, `signal <n>`, `timed out after <s> s` or `ended with no exit`), when the last program of the run''s tree failed (it ended with an exit other than 0, was killed at its timeout or ended with no exit status, or Loom refused it for an exit its `exits.error` lists or a signal, an agent node (`sdc-node`) or any other program) and the tree has no other action to take; record: case, action, end, exit, signal and timeout_seconds (each of the last three when it applies), reason) and runbook.action-started (written by the daemon when the runtime tells that a program of an action, or its `handoff_when` check, is about to start, before the program starts; record: case, action, role (`program` or `check`) and try, each absent when unknown; the language cannot write a RunEvent from a command, so it is stated here, and the view RunDetail shows the step while the program runs). The daemon also writes runbook.route-pod-time just before a run that started on a managed route with a price_per_hour_micro_usd leaves its live states (CancelRun, EndRun, EndOrphanedRun), one per such route of the run, in order of route name; record: route, pod_millis, share_millis, price_per_hour_micro_usd and cost_micro_usd over the run''s whole window, and days, one sdc.daemon.PodDay for each UTC day in which the run used the pod, oldest first. Not a closed set for the runtime''s own kinds.'
     x-ess-name: sdc.daemon.EventKind
     x-ess-kind: newtype
     type: string
@@ -5231,6 +5534,9 @@ x-ess-entities:
       start_wait_seconds:
         description: 'The route''s start_wait_seconds of the daemon''s file: how long a run waits for the route''s model to be ready (WaitForRoute), and how long after a wake of the route a run joins it (wake_joinable). Present when the file declares it, for a route of any kind; absent otherwise.'
         type: integer
+      wake_on_submit:
+        description: 'The route''s wake_on_submit of the daemon''s file: true when a run that waits on the route sends the gateway a wake, false when the file sets false or leaves it out. Present for a managed route whose file sets it or declares wake_daily_cap_micro_usd (then false when it is not set; the daemon refuses wake_on_submit = true without a cap and a cost above 0), else absent.'
+        type: boolean
       wake_booked_micro_usd:
         description: 'What the route''s wakes booked on the day of the daemon''s clock (UTC): those the gateway took (a 2xx answer) and those still out, the figure the cap of the next wake reads (WaitForRoute). Present for a managed route that declares wake_daily_cap_micro_usd, else absent.'
         type: integer
@@ -5238,14 +5544,14 @@ x-ess-entities:
         description: 'The route''s wake_daily_cap_micro_usd: what its wakes and its pod''s time may book per day. Absent when the route is not managed or declares none.'
         type: integer
       wake_cost_micro_usd:
-        description: 'The route''s wake_cost_micro_usd: what one wake books. Present with wake_cap_micro_usd when the file declares it.'
+        description: 'The route''s wake_cost_micro_usd: what one wake books. Present for a managed route whose file declares it, with or without wake_daily_cap_micro_usd, else absent.'
         type: integer
       wake_last_sent_at:
         description: The instant of the newest run event `runbook.route-wake` of the route that was sent, on any day, whatever its answer. Present with wake_cap_micro_usd once a wake of the route was sent.
         type: string
         format: date-time
       wake_last_answer:
-        description: 'How the wake that wake_last_sent_at names was answered, one word per case: `2xx`, `4xx`, `5xx` (the class of the gateway''s status; `1xx` and `3xx` alike), `spend-ceiling` (the gateway''s code `spend-ceiling`, whatever the status), `no-answer` (no answer within the daemon''s bound of 5 s: the status is null), `none-yet` (not answered yet while the wake is in flight: its run lives, or its run was closed and this daemon still waits for the answer) or `lost` (never answered: the daemon went away while it was out). Read from the run event `runbook.route-wake-answered`, or the daemon''s journal line `route.wake-answered` of a run closed before it came. The newest wake''s answer, not the instant of a send, is what ends a ceiling for a client: ceiling_refused_at keeps its meaning. Present with wake_last_sent_at.'
+        description: 'How the wake that wake_last_sent_at names was answered, one word per case: `2xx`, `4xx`, `5xx` (the class of the gateway''s status; `1xx` and `3xx` alike), `spend-ceiling` (the gateway''s code `spend-ceiling`, whatever the status), `no-answer` (no answer within the daemon''s bound of 5 s: the status is null), `none-yet` (not answered yet while the wake is in flight: its run lives, or its run was closed and this daemon still waits for the answer) or `lost` (never answered: the daemon went away while it was out). Read from the run event `runbook.route-wake-answered`, or the daemon''s journal line `route.wake-answered` of a run closed before it came. The answer of the wake sent last by the order of sending, not the newest answer: a 2xx answered to an earlier-sent wake after a spend-ceiling to a later-sent one is shown nowhere, and only a wake sent after the ceiling wake and answered 2xx ends a ceiling for a client. It spans days; ceiling_refused_at covers the daemon''s day. Present with wake_last_sent_at.'
         type: string
       wake_last_answered_at:
         description: 'The instant of that answer: the `at` of its run event `runbook.route-wake-answered` or of the daemon''s line `route.wake-answered`. Present with wake_last_answer, except for `none-yet` and `lost`.'
@@ -5324,6 +5630,61 @@ x-ess-entities:
     - managed
     - hosted
     - local
+  sdc.daemon.PodDay:
+    title: PodDay
+    description: 'One UTC day''s part of a run''s pod time on a priced managed route, computed as the day''s figure pod_booked_micro_usd of the view Routes is computed: the window is [day 00:00 UTC, day 24:00 UTC) clipped to the run''s window, each run''s share is taken over that window and its cost rounded up. The day entry is the figure the day''s cap counts. The entries of a run summed may differ from its totals: each entry''s cost is rounded up on its own, so their sum may exceed the total cost_micro_usd by at most 1 micro-USD per entry; and the day split cuts the time into other pieces than the whole window, so the days'' share_millis may differ from the total share_millis by less than the number of runs that shared a piece, for each midnight.'
+    x-ess-name: sdc.daemon.PodDay
+    x-ess-kind: struct
+    type: object
+    properties:
+      day:
+        description: The UTC date, `YYYY-MM-DD`.
+        type: string
+      pod_millis:
+        description: The milliseconds of the day in which the run used the pod, 1 or more.
+        type: integer
+      share_millis:
+        description: 'The run''s share of the pod''s time of the day, in milliseconds: each stretch split equally over the runs that used the pod in it.'
+        type: integer
+      cost_micro_usd:
+        description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+        type: integer
+    required:
+    - day
+    - pod_millis
+    - share_millis
+    - cost_micro_usd
+    additionalProperties: false
+  sdc.daemon.PodTime:
+    title: PodTime
+    description: 'A live run''s pod time so far on one managed route with a price_per_hour_micro_usd, up to the daemon''s clock when the view is read: the figures the run event runbook.route-pod-time would hold if the run ended at that instant (less the price).'
+    x-ess-name: sdc.daemon.PodTime
+    x-ess-kind: struct
+    type: object
+    properties:
+      route:
+        $ref: '#/x-ess-entities/sdc.daemon.RouteName'
+      pod_millis:
+        description: 'The milliseconds from the run''s start in which it used the pod: the pod read ready while the run lived.'
+        type: integer
+      share_millis:
+        description: The run's share of the pod's time over its whole window.
+        type: integer
+      cost_micro_usd:
+        description: share_millis at the route's price_per_hour_micro_usd, rounded up to the micro-USD.
+        type: integer
+      days:
+        description: One entry for each UTC day in which the run used the pod, oldest first.
+        type: array
+        items:
+          $ref: '#/x-ess-entities/sdc.daemon.PodDay'
+    required:
+    - route
+    - pod_millis
+    - share_millis
+    - cost_micro_usd
+    - days
+    additionalProperties: false
   sdc.daemon.ProductFile:
     title: ProductFile
     description: 'One file of a run''s work/ directory as the listing names it: a regular file with one name, reached through no link.'
@@ -5460,7 +5821,10 @@ x-ess-entities:
         type: string
       context_path:
         $ref: '#/x-ess-entities/sdc.daemon.ContextPath'
-        description: The context directory the run reads (runbook run --context), under one of the daemon context roots; absent when none was given.
+        description: The context directory the run reads (runbook run --context), under one of the daemon context roots; absent when none was given, and for a run that took an uploaded context (context_id). The view run answers it.
+      context_id:
+        $ref: '#/x-ess-entities/sdc.daemon.ContextId'
+        description: 'The uploaded context the run took (ContextId), in place of a context_path: the views runs and run answer it and no context_path, since the daemon''s directory of the upload is not an address a client reads; absent for any other run.'
       settings:
         $ref: '#/x-ess-entities/sdc.daemon.RunSettings'
       confinement:
@@ -5510,6 +5874,11 @@ x-ess-entities:
       failure:
         description: 'Why the run failed to start; absent in every other state of the row. The view `run` also gives here what failed a run after it started: the reason of its run event `runbook.runtime-failed` or `runbook.step-failed`.'
         type: string
+      pod_time:
+        description: 'For a live run that has started and takes a managed route with a price_per_hour_micro_usd (as its route or a route of a role): one entry per such route, in order of route name, with the run''s pod time up to the daemon''s clock (sdc.daemon.PodTime), computed as the run event runbook.route-pod-time computes it, so the figures equal the event''s when the run ends at that instant. Absent for a run that is not live (its figures are its event), has not started, or takes no such route. No command of the language sets it: the daemon reads it from the journal when the view is read.'
+        type: array
+        items:
+          $ref: '#/x-ess-entities/sdc.daemon.PodTime'
       step_in_flight:
         $ref: '#/x-ess-entities/sdc.daemon.StepInFlight'
         description: 'The step whose program runs now, while the run is Running; absent otherwise (no program runs, the run waits, ended, was cancelled, or the daemon started again). No command of the language sets it: the daemon keeps it in its process from the run event `runbook.action-started` until the program ends, like the rows of Runbook, and a restarted daemon has none.'

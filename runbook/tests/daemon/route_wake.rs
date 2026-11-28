@@ -638,8 +638,11 @@ pub(super) fn answer(d: &Daemon, run: &str) -> Value {
     until_state(d, run, "Ended")
 }
 
+/// The record of `runbook.route-pod-time` of a run on `qwen` inside 2026-11-26: its one day entry is its total (story
+/// `pod-time-is-booked-per-utc-day`).
 fn pod_time(pod_millis: u64, share_millis: u64, cost: u64) -> Value {
-    json!({"route": "qwen", "pod_millis": pod_millis, "share_millis": share_millis, "price_per_hour_micro_usd": 3_000_000, "cost_micro_usd": cost})
+    let day = json!({"day": "2026-11-26", "pod_millis": pod_millis, "share_millis": share_millis, "cost_micro_usd": cost});
+    json!({"route": "qwen", "pod_millis": pod_millis, "share_millis": share_millis, "price_per_hour_micro_usd": 3_000_000, "cost_micro_usd": cost, "days": [day]})
 }
 
 /// A run alone on a ready pod books the pod's time from its start (the pod read ready) to the pod's stop, which the

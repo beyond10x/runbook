@@ -2699,6 +2699,7 @@ mod relative_state_directory {
             routes: Default::default(),
             classify_threshold: None,
             copy_rules: Default::default(),
+            context_upload_limit_bytes: None,
             repositories: Default::default(),
             route_table: None,
             assets_root: None,

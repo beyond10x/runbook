@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sdc.invalid/entities/sdc.daemon.DaemonCatalog.schema.json",
   "title": "DaemonCatalog",
-  "description": "What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook.",
+  "description": "What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the declared gateways by name with their addresses (no token, token file or path of one), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook.",
   "x-ess-name": "sdc.daemon.DaemonCatalog",
   "x-ess-kind": "entity",
   "type": "object",
@@ -15,6 +15,13 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/sdc.daemon.CatalogRoute"
+      }
+    },
+    "gateways": {
+      "description": "The declared gateways, in order of name, a gateway no route names too; none when the file declares none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sdc.daemon.CatalogGateway"
       }
     },
     "runbooks": {
@@ -34,6 +41,7 @@
   "required": [
     "catalog_id",
     "routes",
+    "gateways",
     "runbooks",
     "delegation",
     "state"
@@ -42,10 +50,32 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:776410a381c59cc26be9e65c8290de55fdebd07b7be8de6cb793a236164482ee",
+    "contract_digest": "slice-sha256/2:10fce364620132844708853baa5600e924f4ba49068d45e5a0fd4908e02aa1a0",
     "regenerate": "ess generate"
   },
   "$defs": {
+    "sdc.daemon.CatalogGateway": {
+      "title": "CatalogGateway",
+      "description": "A gateway the daemon's file declares, as the catalog lists it: its name and its address. No token, token file or path of one: the daemon holds a gateway's token apart from its address.",
+      "x-ess-name": "sdc.daemon.CatalogGateway",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The gateway's name in the daemon's file ([gateways.<name>]; a lone [gateway] table is `default`): the name the member `gateway` of a route gives.",
+          "type": "string"
+        },
+        "base_url": {
+          "description": "The gateway's base_url as the file declares it. The daemon refuses at its start an address with user information, a query or a fragment, so it carries no credential there; its path is not checked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "base_url"
+      ],
+      "additionalProperties": false
+    },
     "sdc.daemon.CatalogId": {
       "title": "CatalogId",
       "description": "The catalog as a row of DaemonCatalog: its text is the daemon's id. A type of its own, not DaemonId, because the row is what the daemon reads of its file, its gateways and its runbooks when a client asks, and not the configuration row.",
@@ -55,7 +85,7 @@
     },
     "sdc.daemon.CatalogRoute": {
       "title": "CatalogRoute",
-      "description": "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it beside its address: the prices and the wait, and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. No address, token or token file.",
+      "description": "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it: the prices, the pod's price per hour and the wait, and whether its wake is on and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. A route holds no address: the address of its gateway is in the catalog's `gateways`, by the name `gateway` gives. No token, token file or path of one.",
       "x-ess-name": "sdc.daemon.CatalogRoute",
       "x-ess-kind": "struct",
       "type": "object",
@@ -101,9 +131,17 @@
           "description": "The same per million output tokens.",
           "type": "integer"
         },
+        "price_per_hour_micro_usd": {
+          "description": "The route's price_per_hour_micro_usd: what an hour of its pod's time books against its wake cap. Present for a managed route that declares it, else absent; the row of the view Routes names no price.",
+          "type": "integer"
+        },
         "start_wait_seconds": {
           "description": "As in the view Routes, which it is taken from: how long a run waits for the route's model to be ready; absent when the file sets none.",
           "type": "integer"
+        },
+        "wake_on_submit": {
+          "description": "As in the view Routes: the route's wake_on_submit.",
+          "type": "boolean"
         },
         "wake_booked_micro_usd": {
           "description": "As in the view Routes: what the route's wakes booked on the day of the daemon's clock.",

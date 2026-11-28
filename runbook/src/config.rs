@@ -35,7 +35,9 @@ pub const ENV_PROGRAM_OF_A_RUN: &str = "LOOM_CASE";
 const MAX_BYTES: u64 = 256 * 1024;
 
 /// The keys that are not run settings.
-const OWN_KEYS: [&str; 10] = ["runs_dir", "spend_ledger", "runbooks", CONTEXT_ROOTS, "deciders", runbook::routes::GATEWAYS, runbook::routes::ROUTES, runbook::routes::POLICY, DELEGATION, runbook::handback::REPOSITORIES];
+const OWN_KEYS: [&str; 11] = ["runs_dir", "spend_ledger", "runbooks", CONTEXT_ROOTS, "deciders", runbook::routes::GATEWAYS, runbook::routes::ROUTES, runbook::routes::POLICY, DELEGATION, runbook::handback::REPOSITORIES, UPLOAD_LIMIT];
+/// The most bytes of the body of an upload of a context (`runbook::context_upload`); `runbook serve` reads it.
+const UPLOAD_LIMIT: &str = "context_upload_limit_bytes";
 /// The table of the daemon's delegations (`classify_threshold`, and the exclude list and bounds of the context copy).
 const DELEGATION: &str = "delegation";
 /// The daemon's context roots: the directories a run's context may lie under, besides `--context-root` of `runbook serve`.
@@ -405,6 +407,9 @@ pub struct File {
     /// `[repositories.<name>]`: the repositories a delegation may change (`runbook::handback`), none by default. `runbook
     /// serve` reads them; their token files are read when it starts.
     pub repositories: runbook::handback::Repositories,
+    /// `context_upload_limit_bytes`: the most bytes of the body of an upload of a context, a whole number from 1
+    /// (`runbook::context_upload::DEFAULT_LIMIT_BYTES` where the file has none). `runbook serve` reads it.
+    pub context_upload_limit_bytes: Option<u64>,
 }
 
 impl File {
@@ -422,6 +427,7 @@ impl File {
             && self.routes.is_empty()
             && self.classify_threshold.is_none()
             && self.repositories.is_empty()
+            && self.context_upload_limit_bytes.is_none()
     }
 
     /// What `runbook run` says on standard error before anything starts: the file and how it was found.
@@ -707,6 +713,10 @@ fn read_text(found: &Found) -> Result<File, String> {
     let cap_micro_usd = whole(&mut top, "cap_micro_usd").map_err(fail)?;
     let max_llm_calls = whole(&mut top, "max_llm_calls").map_err(fail)?;
     let max_wall_seconds = whole(&mut top, "max_wall_seconds").map_err(fail)?;
+    let context_upload_limit_bytes = match whole(&mut top, UPLOAD_LIMIT) {
+        Ok(Some(0)) | Err(_) => return Err(fail(format!("{UPLOAD_LIMIT}: a whole number from 1"))),
+        Ok(n) => n,
+    };
     if let Some(login) = top.get("login_file").cloned() {
         match login {
             Value::String(s) if !s.is_empty() && !content_like(&s) => {
@@ -771,7 +781,7 @@ fn read_text(found: &Found) -> Result<File, String> {
     check_members(&top).map_err(fail)?;
     let tables = runbook::routes::Tables { gateway: top.get(crate::loom_run::gateway::KEY), gateways: gateways.as_ref(), routes: routes.as_ref(), route_policy: route_policy.as_ref() };
     let routes = runbook::routes::RouteTable::declare(&tables).map_err(|e| fail(mask(&e)))?;
-    Ok(File { path: found.path.clone(), via: found.via, runs_dir, spend_ledger, confinement, cap_micro_usd, max_llm_calls, max_wall_seconds, runbooks, context_roots, deciders, members: top, routes, classify_threshold, copy_rules, repositories })
+    Ok(File { path: found.path.clone(), via: found.via, runs_dir, spend_ledger, confinement, cap_micro_usd, max_llm_calls, max_wall_seconds, runbooks, context_roots, deciders, members: top, routes, classify_threshold, copy_rules, repositories, context_upload_limit_bytes })
 }
 
 /// The members through the readers of a run: the keys of every table, the kinds, the decider. The
@@ -1286,6 +1296,21 @@ mod tests {
         ] {
             let e = parse(&found(text)).unwrap_err();
             assert!(e.contains(said) && !e.contains("secret-dir") && !e.contains("big\""), "{text}: {e}");
+        }
+    }
+
+    /// `context_upload_limit_bytes` (story a-dispatch-uploads-its-context): a whole number from 1, none by default (the
+    /// daemon then takes `runbook::context_upload::DEFAULT_LIMIT_BYTES`), and a file with it states a key.
+    #[test]
+    fn the_upload_limit_of_runbook_toml_is_a_whole_number_from_1_and_none_by_default() {
+        let found = |text: &str| Found { path: PathBuf::from("/x/runbook.toml"), via: Via::Option, text: text.to_owned(), nested: false };
+        assert_eq!(parse(&found("runs_dir = \"r\"\n")).unwrap().context_upload_limit_bytes, None);
+        let f = parse(&found("context_upload_limit_bytes = 1048576\n")).unwrap();
+        assert_eq!(f.context_upload_limit_bytes, Some(1 << 20));
+        assert!(!f.states_nothing());
+        for text in ["context_upload_limit_bytes = 0\n", "context_upload_limit_bytes = -1\n", "context_upload_limit_bytes = \"big\"\n"] {
+            let e = parse(&found(text)).unwrap_err();
+            assert!(e.contains("context_upload_limit_bytes: a whole number from 1"), "{text}: {e}");
         }
     }
 

@@ -1,0 +1,33 @@
+[package]
+name = "session-supervisor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+autotests = false
+
+[[bin]]
+name = "session-supervisor"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "session-stub-model"
+path = "src/bin/session-stub-model.rs"
+test = false
+
+[[bin]]
+name = "session-harness-standin"
+path = "src/bin/session-harness-standin.rs"
+test = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+strip = true
+
+[workspace]

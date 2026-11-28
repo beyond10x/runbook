@@ -51,8 +51,8 @@ Every command is a `POST` to `/daemon/commands/<name>` with a JSON body.
 |---|---|
 | `open-session` | `SessionExists` |
 | `close-session` | `NoSuchSession`, `SessionStateConflict` (already Closed) |
-| `submit-run` | `IntakeTooLarge` (over 1,048,576 bytes), `NoSuchRunbook`, `ContextOutsideRoots`, `RouteRefused` (422 `route-refused`: below, "The route of a run"), `NoSuchDaemon`, `NoSuchSession`, `BelowConfinementFloor`, `SessionClosedToRuns` |
-| `delegate` | `IntakeTooLarge`, `RouteRefused` (422 `route-refused`, as `submit-run`'s: below, "A delegation"), `NoSuchRunbook`, `ContextOutsideRoots`, `RepositoryRefused` (422 `repository-refused`: below, "A delegation that changes a repository"), `NoSuchDaemon`, `NoSuchSession`, `SessionClosedToRuns`; and `503` `route-unavailable` outside the language (below) |
+| `submit-run` | `IntakeTooLarge` (over 1,048,576 bytes), `NoSuchRunbook`, `ContextOutsideRoots`, `NoSuchContext`, `ContextTaken` (below, "An uploaded context"), `RouteRefused` (422 `route-refused`: below, "The route of a run"), `NoSuchDaemon`, `NoSuchSession`, `BelowConfinementFloor`, `SessionClosedToRuns` |
+| `delegate` | `IntakeTooLarge`, `RouteRefused` (422 `route-refused`, as `submit-run`'s: below, "A delegation"), `NoSuchRunbook`, `ContextOutsideRoots`, `NoSuchContext`, `ContextTaken`, `RepositoryRefused` (422 `repository-refused`: below, "A delegation that changes a repository"), `NoSuchDaemon`, `NoSuchSession`, `SessionClosedToRuns`; and `503` `route-unavailable` outside the language (below) |
 | `cancel-run` | `NoSuchRun`, `RunAlreadyEnded` |
 | `answer-decision` | `NoSuchDecisionRequest`, `DecisionNotOfRun`, `DecisionWithdrawn`, `DecisionAlreadyAnswered`, `NoSuchRun`, `RunNotWaiting`, `UnknownOption` (422: a request read from its case, an answer that names none of its options) |
 
@@ -152,11 +152,11 @@ Every view is a `GET` to `/daemon/views/<name>`, its parameters in the query.
 
 | View | Parameters | Rows |
 |---|---|---|
-| `runs` | none | every run, newest first |
+| `runs` | none | every run, newest first; a live run on a priced managed route also answers `pod_time`, its pod time so far (below, "The pod's time of a managed route") |
 | `runs-of-session` | `session_id` | the runs of a session |
 | `runs-in-state` | `state` | the runs in a state |
 | `runs-of-session-in-state` | `session_id`, `state` | both filters |
-| `run` | `run_id` | one run with everything it was submitted with, and `step_in_flight` while a program of it runs (below) |
+| `run` | `run_id` | one run with everything it was submitted with, `step_in_flight` while a program of it runs (below), and `pod_time` as in `runs` |
 | `open-decisions` | `run_id` | the run's Open decision requests (not the Withdrawn ones), each with the `case_id`, the `action` and the `capability` of the step that asks, and `artifact` for a request read from its case (below) |
 | `decisions` | `run_id` | every decision request of the run, with its state, and `artifact` as in `open-decisions` |
 | `sessions` | none | every session |
@@ -165,10 +165,10 @@ Every view is a `GET` to `/daemon/views/<name>`, its parameters in the query.
 | `products` | `run_id` | one row: the files the run wrote under its `work/` directory (`files`, each `path`, `size`, `modified_at`), `hidden`, `left_out` and `cut` (below) |
 | `product` | `run_id`, `path` | one row: one file of the run's `work/` directory, its text up to 1 MiB (below) |
 | `cases` | `run_id` | the case tree of the run, a row per case: `case_id`, `parent`, `name`, `protocol`, `case_state`, `outcome` (below) |
-| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route with a wake cap or a pod price the day's wake and pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
+| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route the wake keys its file sets (`wake_on_submit`, `wake_cost_micro_usd`), with a wake cap the day's wake figures, for one with a pod price the day's pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
 | `delegation-result` | `run_id` | one row: what a delegation's run has come to, its result text and its calls (below, "A delegation") |
 | `run-metrics` | `run_id` | one row: what the run took, its times, a row per step and the totals of its model calls, tokens and cost (below, "The metrics of a run") |
-| `catalog` | none | one row: the declared routes with their prices, the runbooks with their purpose, inputs and the admission of their route entries, and the terms of a delegation (below, "The catalog") |
+| `catalog` | none | one row: the declared routes with their prices, the declared gateways by name with their addresses (`gateways`), the runbooks with their purpose, inputs and the admission of their route entries, and the terms of a delegation (below, "The catalog") |
 
 The view `runbooks` is the list a `submit-run` is checked against: every row names a runbook the
 command accepts (`no-runbook` is its refusal for any other name). Under `--runtime loom` the rows are
@@ -188,6 +188,24 @@ rows from the host when asked.
 
 One run with its open decision requests is two reads, `run` and `open-decisions`: a view has one
 source entity, so the language cannot join them in one row.
+
+Every instant a view answers is read from the daemon's one clock: `submitted_at`, `started_at` and `ended_at` of a
+run, `started_at` of the view `configuration`, `read_at`, `wake_last_sent_at`, `wake_last_answered_at`,
+`wake_joinable_sent_at`, `wake_joinable_until`, `ceiling_refused_at` and `wake_cap_refused_at` of the view `routes`,
+the `at` of an event. That clock is the `Clock` of the daemon's state (the module documentation of
+`runbook/src/clock.rs`, "The one clock of the daemon"): the host's clock, `SystemClock`, in a daemon `runbook serve`
+starts, and a settable clock only in a test that builds the daemon in process (`Daemon::start_with_clock`); no option,
+environment variable or request sets it. An instant a view computes is on the same clock: `wake_joinable_until` is
+the instant of the wake plus the route's `start_wait_seconds` (`crate::clock::format_instant` in `wake_figures`,
+`runbook/src/commands.rs`), and the day and the figures of a row are read at the clock's reading when the view is
+asked (`st.now_millis()` in `wake_figures`; the gateways' rows take theirs from the same clock in `gateway_rows`). A
+client compares such an instant with its own clock and allows for the skew between the two. No view answers the
+clock's reading now: `started_at` of the view `configuration` is its reading when the daemon started
+(`Daemon::daemon_configuration`), not now. The daemon promises no HTTP `Date` header either: none is written in this
+repository (no hit in `runbook/src/api/` or `runbook/src/serve.rs`), and the server library (axum over HTTP/1) may
+add one of the host's system time, which under a test's clock is not the daemon's clock (*inferred*, not observed). A
+client that needs the daemon's now reads an instant the daemon wrote at a moment the client knows, such as the
+`submitted_at` of a run it just submitted.
 
 ### Model routes
 
@@ -429,11 +447,32 @@ against `wake_daily_cap_micro_usd`, beside its wakes (`docs/model-routes.md`, se
   restart that found it live, used the pod up to that mark: the time no daemon read the pod counts against the cap,
   never less (decision D10 of the unit's coordinator, 2026-11-27).
 - Just before a run on the route ends (`EndRun`, a cancel, `EndOrphanedRun`) the daemon writes its share in the run event
-  `runbook.route-pod-time`: `{"route", "pod_millis", "share_millis", "price_per_hour_micro_usd", "cost_micro_usd"}`,
-  `pod_millis` the time the pod ran while the run used it, `share_millis` its share by the rule, `cost_micro_usd`
-  that share at the price, rounded up to the micro-USD.
+  `runbook.route-pod-time`: `{"route", "pod_millis", "share_millis", "price_per_hour_micro_usd", "cost_micro_usd",
+  "days"}`, `pod_millis` the time the pod ran while the run used it, `share_millis` its share by the rule,
+  `cost_micro_usd` that share at the price, rounded up to the micro-USD, each over the run's whole window from its
+  start to its end. `days` is a list, oldest day first, of `{"day", "pod_millis", "share_millis", "cost_micro_usd"}`,
+  one entry for each UTC day (`YYYY-MM-DD`) in which the run used the pod for 1 ms or more (story
+  `pod-time-is-booked-per-utc-day`). An entry is computed as the day's cap computes it: the window is
+  `[day 00:00 UTC, day 24:00 UTC)` clipped to the run's window, the runs' uses and shares are taken over that window,
+  and the share's cost is rounded up at the price. A day entry is the figure the day's cap counted for the run.
+- The day entries of a run need not add up to its totals. Each entry's cost is rounded up on its own and the total
+  over the whole window, so the entries' costs may exceed `cost_micro_usd` by at most 1 micro-USD per entry (beside
+  what the milliseconds below differ by): at
+  1,000,900 micro-USD per hour, 2,000 ms of which 1,000 ms fall on each side of midnight book 279 on each day and 557
+  in total. And the day split cuts the time into other pieces than the whole window, so the days' `share_millis` may
+  differ from the total `share_millis` by less than the number of runs that shared a piece, for each midnight.
+- While a run that started on the route lives, its row in the views `runs`, `runs-of-session`, `runs-in-state`,
+  `runs-of-session-in-state` and `run` answers `pod_time`: one entry per managed route with a
+  `price_per_hour_micro_usd` the run takes (as its route or a route of a role), in order of route name, each
+  `{"route", "pod_millis", "share_millis", "cost_micro_usd", "days"}` up to the daemon's clock when the view is read,
+  computed by the function that writes the event (`pod_time_of` in `runbook/src/commands.rs`), so the figures equal
+  the event's when the run ends at that instant. The member is absent for a run that is not live (its figures are its
+  event), has not started, or takes no such route.
 - The day's cap counts wakes and pod time together: the pod's time inside the day of the daemon's clock (UTC), each
-  run's share of it at the price, also of runs that still live (up to now). A wake's `runbook.route-wake` on such a
+  run's share of it at the price, also of runs that still live (up to now). After the runs of a day ended, the day's
+  figure is the sum over its runs of their `days` entry of that day. One exception: the day's figure is computed at
+  the price the daemon read at its start, so after a restart with another `price_per_hour_micro_usd` it reprices the
+  whole day, while a run's event keeps the price it was booked at. A wake's `runbook.route-wake` on such a
   route also holds `pod_micro_usd`, the part of `booked_micro_usd` that is pod time. A wake that the rest of the day's
   cap does not cover is not sent (`wake cap reached`) and the run waits as any run that waits; the cap stops no pod
   and no run already on it. The booking is the journal's: a daemon started again counts the same figures.
@@ -450,9 +489,10 @@ journal when the view is asked, by the functions the cap of a wake reads (`wake_
 | Member | When present | What |
 |---|---|---|
 | `wake_booked_micro_usd` | managed, `wake_daily_cap_micro_usd` declared | what the route's wakes booked today: those the gateway took (a `2xx`) and those still out (above) |
-| `wake_cap_micro_usd` | the same | `wake_daily_cap_micro_usd` |
-| `wake_cost_micro_usd` | the same, and the cost declared | `wake_cost_micro_usd` |
-| `wake_last_sent_at` | the same, and a wake of the route was sent | the `at` of the newest sent `runbook.route-wake` of the route, on any day, whatever its answer |
+| `wake_on_submit` | managed, `wake_on_submit` or `wake_daily_cap_micro_usd` declared | `wake_on_submit`: `true` or `false` (the file's `false` or no key at all); with it off no run sends a wake |
+| `wake_cap_micro_usd` | managed, `wake_daily_cap_micro_usd` declared | `wake_daily_cap_micro_usd` |
+| `wake_cost_micro_usd` | managed, `wake_cost_micro_usd` declared, with or without the cap | `wake_cost_micro_usd` |
+| `wake_last_sent_at` | managed, `wake_daily_cap_micro_usd` declared, and a wake of the route was sent | the `at` of the newest sent `runbook.route-wake` of the route, on any day, whatever its answer |
 | `wake_last_answer` | with `wake_last_sent_at` | how that wake was answered, one word per case: `2xx`, `4xx`, `5xx` (the class of the gateway's `status`; `1xx` and `3xx` alike), `spend-ceiling` (the gateway's `code`, whatever the status), `no-answer` (`status` null: no answer within 5 s), `none-yet` (the wake is in flight: its run lives, or its run was closed and the daemon still waits for the answer) or `lost` (never answered: the daemon went away while it was out) |
 | `wake_last_answered_at` | with `wake_last_answer`, except `none-yet` and `lost` | the `at` of that answer: its `runbook.route-wake-answered`, or the line `route.wake-answered` of a run closed before it came |
 | `wake_needed` | the same | true when the wake is on (`wake_on_submit`), the phase of the row is `stopped`, a run that takes the route (or a delegation the daemon classifies, on the classifier route) is `WaitingForRoute`, no wake of the route is out (sent, not answered yet, its run live, also past the wait) and none may be joined (a wake within the route's `start_wait_seconds` that the gateway took or answered `spend-ceiling`, or that is out, failed or not answered while its run lives): a run waits and the daemon sends no wake for it, because the wake would pass the day's cap, was answered `4xx`, or the wake the run joined is past its wait. Otherwise false, also with the wake off |
@@ -470,11 +510,32 @@ row reads null). A wake is not sent when `wake_booked_micro_usd + pod_booked_mic
 the second. The phase is the one of the row (the last read of the gateway, at most 15 s of the daemon's clock old);
 the figures are read when the view is asked.
 
-Which answer ends a gateway's spend ceiling for a client: the newest wake's answer, `wake_last_answer`, not the
-instant of a send. A wake sent after `ceiling_refused_at` that is answered `4xx`, `5xx`, `no-answer` or is still
-`none-yet` says nothing of the ceiling; one answered `2xx` says the gateway took a wake again. `ceiling_refused_at`
-keeps its meaning, the day's newest `spend-ceiling` answer (stories `the-routes-row-says-how-the-newest-wake-was-answered`,
-`a-refused-wake-records-the-cap-in-force`, `the-routes-row-says-whether-a-new-run-would-join-a-wake`).
+Which answer ends a gateway's spend ceiling for a client, by the order of sending, not of answering.
+`wake_last_answer` is the answer of the wake sent last, not the newest answer: of the route's sent wakes in the order
+of the journal, each matched to its answer per run, first in first out, it is the last one's (`sent_wakes`,
+`wake_figures`, `runbook/src/commands.rs`). The three cases:
+A `2xx` answered to an earlier-sent wake after a `spend-ceiling` answered to a later-sent one is shown nowhere on the
+row and ends nothing: the row shows the later wake's answer, `spend-ceiling`. A `2xx` answered before
+`ceiling_refused_at`, to an earlier wake, does not end the ceiling either. Only a wake sent after the ceiling wake and
+answered `2xx` ends it: the gateway took a wake again. So `wake_last_answer` is `2xx` only when the gateway took the
+wake sent last, sent after every ceiling wake; a wake sent after the ceiling wake that is answered `4xx`, `5xx`,
+`no-answer` or is still `none-yet` says nothing of the ceiling.
+`ceiling_refused_at` covers the daemon's day only: it is the newest `spend-ceiling` answer by the instant of the
+answer on the day (UTC) of the daemon's clock, a run event `runbook.route-wake-answered` or the line
+`route.wake-answered` of a run closed before it came (`ceiling_refused_at`, `runbook/src/commands.rs`), and nothing on
+the row ends it; `wake_last_sent_at` and `wake_last_answer` span days. A ceiling answered on an earlier day leaves no
+`ceiling_refused_at`, while `wake_last_answer` may still say `spend-ceiling` (stories
+`the-routes-row-says-how-the-newest-wake-was-answered`, `a-refused-wake-records-the-cap-in-force`,
+`the-routes-row-says-whether-a-new-run-would-join-a-wake`).
+
+The daemon holds no figure of a gateway's own spend-ceiling caps, and runbook does not read the gateway's `/v1/limits`
+route, which a consumer names as their source (the consumer's statement, not read in this repository; that route's
+contract is the gateway's, in its own repository). Of a gateway's answer to a wake the daemon keeps the status and the
+error code only (`WakeAnswer`, filled by `RouteTable::wake`, `runbook/src/routes.rs`: the body's `error.code`; its
+message and any figure in it are dropped), so no member of a row and no event holds a gateway's cap, and runbook adds
+no member for one. `wake_cap_refused_cap_micro_usd` is the daemon's own wake cap (above), not the gateway's. This
+repository's gateway document names the refusal only (`docs/model-routes.md`, "Refusals a dispatcher meets":
+`spend-ceiling`, `503`, a pod start would pass a cap).
 
 `wake_needed` and `wake_joinable` answer two questions: `wake_needed` says a run waits now and the daemon sends no wake
 for it; `wake_joinable` says a run that wakes the route now would join the wake in flight instead of
@@ -515,6 +576,34 @@ delegation (it ends `Ended`, not `FailedToStart`), and its `runbook.cap-reached`
 `cap` and `detail`. An answer with no usage at all books its reservation on a priced route too, so a gateway that
 reports no usage still fills `daily_cap_micro_usd`.
 
+#### Where a client reads each key of the file
+
+Every key a route and a gateway take in the daemon's `runbook.toml` (`ROUTE_MEMBERS` and `GATEWAY_MEMBERS`,
+`runbook/src/routes.rs`) is answered by a member of the view `routes` or `catalog`, so a client needs no copy of the
+file (story `the-routes-row-answers-the-declared-route-keys`). A key the file does not set is absent from the row. A row
+of `routes` names no price and no address; a route of the catalog holds no address, its gateway's is in `gateways`.
+The test `route_keys::the_daemon_api_names_the_member_that_answers_every_key_a_route_or_a_gateway_takes` fails for a
+key of the parser without a row here.
+
+| Key | Member | View |
+|---|---|---|
+| `[routes.<name>]` | `route` | `routes`, `catalog` (`routes`) |
+| `gateway` | `gateway` (the gateway's name) | `routes`, `catalog` (`routes`) |
+| `model` | `alias` | `routes`, `catalog` (`routes`) |
+| `kind` | `kind` | `routes`, `catalog` (`routes`) |
+| `start_wait_seconds` | `start_wait_seconds` | `routes`, `catalog` (`routes`) |
+| `price_in_micro_usd_per_mtok` | `price_in_micro_usd_per_mtok` | `catalog` (`routes`) |
+| `price_out_micro_usd_per_mtok` | `price_out_micro_usd_per_mtok` | `catalog` (`routes`) |
+| `daily_cap_micro_usd` | `daily_cap_micro_usd` | `routes`, `catalog` (`routes`) |
+| `daily_max_llm_calls` | `daily_max_llm_calls` | `routes`, `catalog` (`routes`) |
+| `wake_on_submit` | `wake_on_submit` (also, as `false`, beside a `wake_cap_micro_usd` when not set) | `routes`, `catalog` (`routes`) |
+| `wake_daily_cap_micro_usd` | `wake_cap_micro_usd` | `routes`, `catalog` (`routes`) |
+| `wake_cost_micro_usd` | `wake_cost_micro_usd` | `routes`, `catalog` (`routes`) |
+| `price_per_hour_micro_usd` | `price_per_hour_micro_usd` | `catalog` (`routes`) |
+| `[gateways.<name>]`, `[gateway]` | `name` (`default` for a lone `[gateway]`) | `catalog` (`gateways`) |
+| `base_url` | `base_url` | `catalog` (`gateways`) |
+| `token_file` | never answered: no view holds a token, a token file's content or its path | none |
+
 ### The copy of a context
 
 Before a run starts the daemon copies its context (`context_path` of `submit-run`, `workspace` of `delegate`) into
@@ -546,6 +635,54 @@ while it is copied fails the start the same way, and what was written is removed
 `runbook.context-copied`: `exclude` (the list it applied: `.git`, the daemon's entries, then the run's own),
 `entries` and `bytes` (what it copied) and `skipped` (how many entries it left out, counted, never listed). The
 run's `runbook.submitted` names `workspace_exclude` when the submit or delegation named one.
+
+### An uploaded context
+
+A client that has no directory on the daemon's host sends its context as a plain tar archive (`git archive` of a
+commit is one) and names the id it gets in `context_id` of `submit-run` or `delegate` (`runbook/src/context_upload.rs`).
+
+`POST /daemon/commands/upload-context`, with `Content-Type: application/x-tar` (else `415`) and the bearer token as
+every route, answers `201` with `{"context_id": "<id>"}`, a UUID. The route is not a command of the specification
+(its body is the archive, not JSON) and is not in the generated OpenAPI document; MCP has no tool for it, and the tools
+`submit_run` and `delegate` take `context_id`. The body is read under the route's own limit, `context_upload_limit_bytes`
+of `runbook.toml` (default 64 MiB), and refused `413` above it, on the declared length before any of it is read. The
+other commands keep their 6 MiB + 64 KiB. This repository's `git archive` of one commit is 36,239,360 bytes
+(2026-11-28), 5.7 times the commands' limit; 64 MiB takes it and stays below `copy_max_bytes` (256 MiB).
+
+Every header is read and every entry checked before anything is written; a refusal is `400` with
+`{"refused": <code>, "message": ...}` and writes nothing:
+
+| Code | When | Members beside the message |
+|---|---|---|
+| `context-not-tar` | The first 512 bytes are no tar header: an empty body, a gzip body, no `ustar` magic, a checksum that does not hold. | |
+| `context-archive-unreadable` | A later header fails, data are cut short, or bytes follow the end of the archive. | |
+| `context-entry-refused` | An absolute path; a `..`, empty or NUL part; a path over 4,096 bytes or a name over 255; a symbolic link whose target is absolute, goes above the root when it is read from the link's directory name by name, or goes up (`..`) after any name on its way that is a symbolic link of the archive; a hard link whose target is absolute, outside the tree or no earlier regular file of the archive; a path through an earlier link or file; a device, a fifo, a sparse entry or any other type than a file, a directory or a link; a path twice. | `entry` (the path as shown), `kind` |
+| `context-path-too-deep` | A path of more than 256 names (a `.` part is no name). The bound keeps the descriptors that writing and removing an upload hold, one per level, well under a service's common limit of 1,024. | `entry`, `bound` |
+| `context-upload-over-bound` | More entries than `[delegation] copy_max_entries` or more bytes than `copy_max_bytes`. The upload counts every entry and byte it stores, `.git` and the daemon's excluded paths included, and each directory a path implies, so its count is at least the copy's and an accepted upload is not refused at the copy for its size. | `key`, `bound` |
+
+The daemon keeps an upload under its state directory, `contexts/<id>/`, written into a directory of its own and
+renamed there once every entry is written: directories `0700`, a file `0700` when the archive gave it any execute bit
+and else `0600`, never a set-id or sticky bit. A run's workspace from a `context_id` carries these modes, where a copy
+of a `context_path` keeps the bits of the source. Each entry is written through the directory that holds it, opened one
+name at a time without following a link.
+
+A submit or a delegation names an upload with `context_id`, beside no `context_path` (a delegation's `workspace`):
+both is refused `400` `context-given-twice` before anything is written. After `context-outside-roots` come:
+
+- `no-such-context` (422, `NoSuchContext`): the id names no upload of the daemon, the upload expired, or a run took it
+  and copied it or ended;
+- `context-taken` (422, `ContextTaken`): a live run took the upload and has not copied it yet.
+
+An upload is taken by one run. The run copies it into its workspace as it copies a `context_path` (above), and the
+daemon removes the upload after the copy, whether the copy was made or failed. A run cancelled or ended before its
+copy leaves no upload behind. An upload no run took is removed one hour after it was made, by the daemon's clock. The
+sweep runs at each upload and at each start (after the runs the start ended), and also removes what a failed write
+or removal left, or one that ran when the daemon stopped. A removal that fails is said on standard error and tried
+again by the next sweep. The write of an upload and every removal take one lock of the process in turn, so at most one
+of them holds its descriptors (one per level of the tree, at most 256 and a few more) at a time. An upload a live run
+took is kept across a restart until its copy.
+A submit that repeats an `idempotency_key` is not asked about its `context_id`: it answers `already-submitted`. The
+`runs` views and the `run` view name a run's `context_id`.
 
 ### A delegation
 
@@ -727,10 +864,14 @@ with what a delegation may name on this daemon (`docs/model-routes.md`, section 
 - `routes`: each declared route, in order of name, as the view `routes` reads it (`route`, `gateway` by name,
   `alias`, `kind`, `wires`, `status`, `phase`, `read_at`, and `max_model_len` and `tool_calling` when the gateway's
   `GET /v1/models` gives them for the alias, and `start_wait_seconds` when declared), with the prices the daemon's file
-  declares beside the address: `price_in_micro_usd_per_mtok` and `price_out_micro_usd_per_mtok`, each when declared,
-  and the day's figures of the route as the view `routes` answers them ("The day's figures of a route"). The route is
-  the view's row with the prices added, so the two answer the same `start_wait_seconds`; a row of `routes` names no
-  price.
+  declares: `price_in_micro_usd_per_mtok` and `price_out_micro_usd_per_mtok`, each when declared, and
+  `price_per_hour_micro_usd`, the pod's price of a managed route that declares it, and `wake_on_submit` and the day's
+  figures of the route as the view `routes` answers them ("The day's figures of a route"). The route is the view's row
+  with the prices added, so the two answer the same `start_wait_seconds` and `wake_on_submit`; a row of `routes` names
+  no price. A route names its gateway by name only.
+- `gateways`: each gateway the daemon's file declares, in order of name, also one no route names: `name` (the name a
+  route's `gateway` gives; `default` for a lone `[gateway]`) and `base_url` as the file declares it. The daemon refuses
+  at its start a `base_url` with user information, a query or a fragment; the path of the address is not checked.
 - `runbooks`: each row of the view `runbooks`, with `title` (the root protocol's title, else the first sentence of its
   description), `description` (at most 2000 characters), `inputs` (`idea` when the root bindings place it: the request
   is the run's intake), and the admission of its route entries.
@@ -769,7 +910,8 @@ run up to the route's `start_wait_seconds` (the run event `runbook.waiting-for-r
 past it, or on a gateway that does not answer or is not ready, the run ends `FailedToStart` with
 `route-unavailable: ` and the route (an alias the gateway does not list: `route-refused: `). The run's record then
 names the routes it took (`model_route`, `model_route_alias`, `model_route_source`, `model_routes`).
-No address, token, token file or path of the host is in the row.
+The addresses of the gateways are in `gateways`, by name, and nowhere else in the row. No view answers a token, a token
+file's content, a token file's path or another reference to a credential, and no path of the host is in the row.
 
 ### The products of a run
 
@@ -1048,7 +1190,8 @@ the daemon listens on loopback only: a listen address that is not loopback and n
 before anything is bound or written.
 
 Limits. A body over 6 MiB + 64 KiB is refused `413` before it is read whole (the intake is at most
-1,048,576 bytes; JSON writes a control character as six). Answers outside the specification have the
+1,048,576 bytes; JSON writes a control character as six); the upload of a context has its own limit,
+`context_upload_limit_bytes` (see "An uploaded context"). Answers outside the specification have the
 body `{"refused": <what>, "message": <why>}`: `400` for a body or query the daemon cannot read, `401`,
 `403` and `415` (see "Requests from a browser"), `404` for an unknown route, `405` for the wrong
 method, `413`, and `503` for a submit while the daemon drains (see "Stopping the daemon"; the body
@@ -1286,6 +1429,7 @@ State directory:
 | `journal.jsonl` | Every change of state as one JSON line, appended and flushed; replayed at start. It is the truth; a run killed mid-way is read back in its last state. A drain adds two lines of its own: `daemon.draining` (the ids of the live runs) and `daemon.drained` (see "Stopping the daemon"). A wake answered after its run was closed adds `route.wake-answered` (see "The wake of a managed route"). |
 | `runs/<run_id>/` | The run's own record, written by the runtime. |
 | `workspaces/<run_id>/` | The run's workspace; a `context_path` (a delegation's `workspace`) is copied here without `.git`, the exclude list and symbolic links, within the bounds of the copy (above, "The copy of a context"). |
+| `contexts/<id>/` | An uploaded context: `tree/` (its files) and `made` (the instant of the daemon's clock it was made at). Removed after the copy of the run that took it, or one hour after it was made (above, "An uploaded context"). |
 
 After a restart a run that was `Submitted`, or `WaitingForRoute`, and never started becomes `FailedToStart` (event
 `runbook.start-failed`); a run that was `WaitingOnKey` keeps its place in the queue of its key (above, "Runs of one

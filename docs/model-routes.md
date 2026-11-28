@@ -399,7 +399,12 @@ At submit, after the route is resolved and before anything is written:
   a run's use and each piece is split equally over the runs that used the pod in it (a millisecond a piece cannot
   split goes to the runs first in submit order, one each); a run books its milliseconds at the price, rounded up to
   the micro-USD, in the run event `runbook.route-pod-time` just before it ends. Two runs that share 30 minutes at
-  3.00 USD per hour book 0.75 USD each. A pod that never became ready for a run books no time, nor does a run that takes no route. A run the daemon ends `orphaned` (at its stop or at a restart) used the pod up to that mark: the time no daemon read it counts, never less. A wake that the
+  3.00 USD per hour book 0.75 USD each. The event also holds `days`, the run's part of each UTC day it used the pod
+  in, computed as the day's cap computes it, so the day's figure is the sum of its runs' entries (story
+  `pod-time-is-booked-per-utc-day`); each entry is rounded up on its own, so the entries may sum to more than the
+  event's total, by at most 1 micro-USD per entry, and their milliseconds may differ from the total's split by less
+  than the number of runs that shared a piece, for each midnight (`docs/daemon-api.md`, "The pod's time of a managed
+  route"). A live run's row in the runs views and the view `run` answers its pod time so far (`pod_time`). A pod that never became ready for a run books no time, nor does a run that takes no route. A run the daemon ends `orphaned` (at its stop or at a restart) used the pod up to that mark: the time no daemon read it counts, never less. A wake that the
   rest of the day's cap of wakes and pod time does not cover is not sent, and the run waits as a run past the wake
   cap did (section 3); the cap stops no pod and no run already on it, which the gateway's own spend ceilings bound.
   The price is the route's: the gateway serves the `price_per_hour_usd` of its document on no route a client reads,
@@ -518,6 +523,12 @@ lists their admission against the declared routes and what the gateways listed (
 `tool_calling`); a submit and a delegation that names the runbook are refused by the same admission (`story:protocol-declares-the-routes-it-needs`, section 2). The paths a delegation may
 take are listed: `named` and `free`, and on a daemon with a classifier route `classified` and `generated`
 (section 9).
+
+The catalog answers every route key of the daemon's file, so a client needs no copy of it
+(`story:the-routes-row-answers-the-declared-route-keys`; the table of keys and members: `docs/daemon-api.md`, "Where a
+client reads each key of the file"): a route's prices per million tokens and its pod's `price_per_hour_micro_usd`,
+`wake_on_submit` beside the wake figures, and `gateways`, each declared gateway by name with its `base_url` (a gateway
+no route names too). A route still names its gateway by name only. No view answers a token, a token file or its path.
 
 
 ### 11. The run's model entry: the relay and the route file

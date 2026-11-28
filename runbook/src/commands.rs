@@ -100,6 +100,9 @@ pub struct Policy {
     /// `[delegation] copy_exclude`, `copy_max_entries` and `copy_max_bytes` of the daemon's `runbook.toml`: what the copy of
     /// a run's context leaves out and its bounds (`crate::context_copy`).
     pub copy: crate::context_copy::CopyRules,
+    /// `context_upload_limit_bytes` of the daemon's `runbook.toml`: the most bytes of the body of an upload
+    /// (`crate::context_upload`); none: [`crate::context_upload::DEFAULT_LIMIT_BYTES`].
+    pub context_upload_limit_bytes: Option<u64>,
 }
 
 /// The configured kinds as a sentence part.
@@ -270,6 +273,8 @@ pub const OUTCOMES: &[OutcomeSpec] = &[
     o("submit-run", "intake-too-large", 422, Some("IntakeTooLarge")),
     o("submit-run", "no-runbook", 422, Some("NoSuchRunbook")),
     o("submit-run", "context-outside-roots", 422, Some("ContextOutsideRoots")),
+    o("submit-run", "no-such-context", 422, Some("NoSuchContext")),
+    o("submit-run", "context-taken", 422, Some("ContextTaken")),
     o("submit-run", "route-refused", 422, Some("RouteRefused")),
     o("submit-run", "no-daemon", 409, Some("NoSuchDaemon")),
     o("submit-run", "no-session", 409, Some("NoSuchSession")),
@@ -281,6 +286,8 @@ pub const OUTCOMES: &[OutcomeSpec] = &[
     o("delegate", "route-refused", 422, Some("RouteRefused")),
     o("delegate", "no-runbook", 422, Some("NoSuchRunbook")),
     o("delegate", "context-outside-roots", 422, Some("ContextOutsideRoots")),
+    o("delegate", "no-such-context", 422, Some("NoSuchContext")),
+    o("delegate", "context-taken", 422, Some("ContextTaken")),
     o("delegate", "repository-refused", 422, Some("RepositoryRefused")),
     o("delegate", "no-daemon", 409, Some("NoSuchDaemon")),
     o("delegate", "no-session", 409, Some("NoSuchSession")),
@@ -503,6 +510,9 @@ pub struct SubmitRun {
     pub intake: String,
     #[serde(default)]
     pub context_path: Option<String>,
+    /// An uploaded context (`crate::context_upload`), in place of `context_path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     #[serde(default, deserialize_with = "settings_of_strings")]
     pub settings: BTreeMap<String, String>,
     /// Absent: the daemon's default level; a daemon with none refuses the submit by name.
@@ -777,6 +787,9 @@ pub struct Delegate {
     /// A directory under a context root, copied into the run's workspace.
     #[serde(default)]
     pub workspace: Option<String>,
+    /// An uploaded context (`crate::context_upload`), in place of `workspace`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     /// Names or relative paths the copy of the workspace leaves out besides the daemon's (`crate::context_copy`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workspace_exclude: Vec<String>,
@@ -802,6 +815,15 @@ pub struct Delegate {
     pub repository: Option<String>,
 }
 
+/// The refusal of a submit or a delegation that names an uploaded context beside a path: 400, before anything is written.
+fn context_given_twice(path_member: &str) -> Fault {
+    Fault::Refused {
+        status: 400,
+        what: "context-given-twice",
+        message: format!("context_id and {path_member} are both given: name one context, an uploaded one by its id or a directory under a context root by its path"),
+    }
+}
+
 /// A run its command admitted: what `Daemon::enter` writes and starts.
 struct Admitted {
     run_id: String,
@@ -809,6 +831,8 @@ struct Admitted {
     runbook_version: Option<String>,
     intake: String,
     context_path: Option<String>,
+    /// The uploaded context the run took (`crate::context_upload`); `context_dir` is then its tree.
+    context_id: Option<String>,
     context_dir: Option<PathBuf>,
     /// What the submit or the delegation adds to the daemon's exclude list: `runbook.submitted` records it.
     workspace_exclude: Vec<String>,
@@ -881,6 +905,33 @@ struct TakenUp {
 impl Drop for TakenUp {
     fn drop(&mut self) {
         self.daemon.st().let_go(&self.run_id);
+    }
+}
+
+/// The upload a run took (`crate::context_upload`), until its copy: when the thread returns before the copy, also by a
+/// panic, the upload is removed, unless the daemon stops with the run live (the next start takes the run up again).
+struct HeldUpload {
+    daemon: Daemon,
+    run_id: String,
+    id: Option<String>,
+}
+
+impl HeldUpload {
+    /// The copy is done or failed: the upload goes now.
+    fn release(&mut self) {
+        if let Some(id) = self.id.take() {
+            self.daemon.remove_upload(&id);
+        }
+    }
+}
+
+impl Drop for HeldUpload {
+    fn drop(&mut self) {
+        let Some(id) = self.id.take() else { return };
+        let live = self.daemon.st().run(&self.run_id).is_some_and(|r| r.state.is_live());
+        if !(self.daemon.is_stopping() && live) {
+            self.daemon.remove_upload(&id);
+        }
     }
 }
 
@@ -1116,8 +1167,9 @@ fn ceiling_refused_at<'a>(st: &'a State, route: &str, day: &str) -> Option<&'a s
 
 /// The figures of the day of the daemon's clock of the route `name` for its row of the view `routes` (story
 /// `the-routes-view-answers-the-days-wake-figures`; `phase`: the phase of the row, the last read of its gateway). For a
-/// managed route that declares `wake_daily_cap_micro_usd`: `wake_booked_micro_usd`, `wake_cap_micro_usd`,
-/// `wake_cost_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
+/// managed route: `wake_on_submit` when the file sets it or a wake cap, and `wake_cost_micro_usd` when the file sets it,
+/// whatever the cap (story `the-routes-row-answers-the-declared-route-keys`); for one that declares
+/// `wake_daily_cap_micro_usd`: `wake_booked_micro_usd`, `wake_cap_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
 /// `wake_needed`, `wake_joinable` with `wake_joinable_sent_at` and `wake_joinable_until`, `ceiling_refused_at`, and
 /// `wake_cap_refused_at` with `wake_cap_refused_cap_micro_usd` ([`cap_refused`]); for one that declares
 /// `price_per_hour_micro_usd`: `pod_booked_micro_usd`. Each is absent where it does not apply. The booked figures are
@@ -1131,12 +1183,18 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
     let Some(route) = routes.route(name).filter(|r| r.kind == crate::routes::RouteKind::Managed) else { return m };
     let (now, day) = (st.now_millis(), wake_day(st));
     let (wakes, pod) = day_booked(st, routes, name, &day, now);
+    // the file's keys are answered whenever the file sets them, the cap or not; the day's figures only beside the cap
+    if route.wake.on_submit_declared || route.wake.daily_cap_micro_usd.is_some() {
+        m.insert("wake_on_submit".into(), json!(route.wake.on_submit));
+    }
     if let Some(cap) = route.wake.daily_cap_micro_usd {
         m.insert("wake_booked_micro_usd".into(), json!(wakes));
         m.insert("wake_cap_micro_usd".into(), json!(cap));
-        if let Some(cost) = route.wake.cost_micro_usd {
-            m.insert("wake_cost_micro_usd".into(), json!(cost));
-        }
+    }
+    if let Some(cost) = route.wake.cost_micro_usd {
+        m.insert("wake_cost_micro_usd".into(), json!(cost));
+    }
+    if route.wake.daily_cap_micro_usd.is_some() {
         let sent = sent_wakes(st, name);
         if let Some(last) = sent.last() {
             m.insert("wake_last_sent_at".into(), json!(last.at));
@@ -1178,23 +1236,96 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
 }
 
 /// Writes the run's share of the pod's time of each priced managed route it takes, up to `until` (its end), in the run
-/// event `runbook.route-pod-time`, just before it ends. A run that never started took no time.
+/// event `runbook.route-pod-time`, just before it ends ([`pod_time_of`]). A run that never started took no time.
 fn record_pod_time_locked(st: &mut State, routes: &crate::routes::RouteTable, run_id: &str, until: i64) {
     let Some(run) = st.run(run_id) else { return };
-    let Some(start) = run.started_at.as_deref().and_then(parse_instant) else { return };
-    let Some(record) = run.model_route.clone() else { return };
-    let mut names: Vec<String> = std::iter::once(record.route).chain(record.roles.into_values()).collect();
-    names.sort();
+    for pod in pod_time_of(st, routes, run, until, false) {
+        let _ = record_event_locked(st, run_id, ROUTE_POD_TIME, pod.record());
+    }
+}
+
+/// The milliseconds of a UTC day.
+const DAY_MILLIS: i64 = 86_400_000;
+
+/// A run's pod time on one priced managed route up to an instant ([`pod_time_of`]).
+struct PodTime {
+    route: String,
+    price: u64,
+    pod_millis: i64,
+    share_millis: i64,
+    /// One entry per UTC day in which the run used the pod, oldest first: the day, its pod and share milliseconds.
+    days: Vec<(String, i64, i64)>,
+}
+
+impl PodTime {
+    fn days(&self) -> Vec<Value> {
+        let cost = |share| crate::pod_time::cost(share, self.price);
+        self.days.iter().map(|(day, pod, share)| json!({"day": day, "pod_millis": pod, "share_millis": share, "cost_micro_usd": cost(*share)})).collect()
+    }
+
+    /// The record of the run event `runbook.route-pod-time`.
+    fn record(&self) -> Value {
+        let cost = crate::pod_time::cost(self.share_millis, self.price);
+        json!({"route": self.route, "pod_millis": self.pod_millis, "share_millis": self.share_millis, "price_per_hour_micro_usd": self.price, "cost_micro_usd": cost, "days": self.days()})
+    }
+
+    /// An entry of the member `pod_time` of a live run's row: the record less the price.
+    fn row(&self) -> Value {
+        let cost = crate::pod_time::cost(self.share_millis, self.price);
+        json!({"route": self.route, "pod_millis": self.pod_millis, "share_millis": self.share_millis, "cost_micro_usd": cost, "days": self.days()})
+    }
+}
+
+/// The run's use of the pod of `route` within `[from, to)` and its share of the pod's time there: the arithmetic of
+/// [`pod_booked`] for one run ([`pod_uses`] and [`crate::pod_time::shares`] over that window). None when the run's
+/// time on the route does not meet the window.
+fn pod_share(st: &State, route: &str, run_id: &str, from: i64, to: i64) -> Option<(i64, i64)> {
+    let uses = pod_uses(st, route, from, to);
+    let at = uses.iter().position(|(r, _)| r == run_id)?;
+    let uses: Vec<crate::pod_time::Uses> = uses.into_iter().map(|(_, u)| u).collect();
+    Some((crate::pod_time::length(&uses[at], from, to), crate::pod_time::shares(&uses, from, to)[at]))
+}
+
+/// The run's pod time on each priced managed route it takes (as its route or a route of a role), in order of route name,
+/// from its start up to `until`: the pod and share milliseconds over that whole window, and per UTC day the same over
+/// the day's window `[day 00:00, day 24:00)` clipped to it, as [`pod_booked`] computes the day's cap (story
+/// `pod-time-is-booked-per-utc-day`). The run event `runbook.route-pod-time` and the member `pod_time` of a live run's
+/// row both read it. Empty for a run that never started. A route on which the run has no time in the window (it is read
+/// in the millisecond it started) has no entry, unless `zero` asks for one of 0 ms and no day: the row of a started run
+/// answers such an entry, the event and the cap book nothing for it.
+fn pod_time_of(st: &State, routes: &crate::routes::RouteTable, run: &Run, until: i64, zero: bool) -> Vec<PodTime> {
+    let Some(start) = run.started_at.as_deref().and_then(parse_instant) else { return Vec::new() };
+    let Some(record) = &run.model_route else { return Vec::new() };
+    let mut names: Vec<&str> = std::iter::once(record.route.as_str()).chain(record.roles.values().map(String::as_str)).collect();
+    names.sort_unstable();
     names.dedup();
+    let mut out = Vec::new();
     for name in names {
-        let Some(price) = pod_price(routes, &name) else { continue };
-        let uses = pod_uses(st, &name, start, until);
-        let Some(at) = uses.iter().position(|(r, _)| r == run_id) else { continue };
-        let uses: Vec<crate::pod_time::Uses> = uses.into_iter().map(|(_, u)| u).collect();
-        let share = crate::pod_time::shares(&uses, start, until)[at];
-        let pod = crate::pod_time::length(&uses[at], start, until);
-        let record = json!({"route": name, "pod_millis": pod, "share_millis": share, "price_per_hour_micro_usd": price, "cost_micro_usd": crate::pod_time::cost(share, price)});
-        let _ = record_event_locked(st, run_id, ROUTE_POD_TIME, record);
+        let Some(price) = pod_price(routes, name) else { continue };
+        let Some((pod_millis, share_millis)) = pod_share(st, name, &run.run_id, start, until).or(zero.then_some((0, 0))) else { continue };
+        let mut days = Vec::new();
+        let mut day = start.div_euclid(DAY_MILLIS) * DAY_MILLIS;
+        while day < until {
+            let next = day.saturating_add(DAY_MILLIS);
+            if let Some((pod, share)) = pod_share(st, name, &run.run_id, day.max(start), next.min(until)).filter(|(pod, _)| *pod >= 1) {
+                days.push((crate::route_day::day_of(day), pod, share));
+            }
+            day = next;
+        }
+        out.push(PodTime { route: name.to_owned(), price, pod_millis, share_millis, days });
+    }
+    out
+}
+
+/// Puts the member `pod_time` into the row of a live run that has started and takes a priced managed route: its pod
+/// time up to the daemon's clock ([`pod_time_of`]). An ended run's figures are its event.
+fn put_pod_time(m: &mut Map<String, Value>, st: &State, routes: &crate::routes::RouteTable, r: &Run) {
+    if !r.state.is_live() {
+        return;
+    }
+    let pods = pod_time_of(st, routes, r, st.now_millis(), true);
+    if !pods.is_empty() {
+        m.insert("pod_time".into(), Value::Array(pods.iter().map(PodTime::row).collect()));
     }
 }
 
@@ -1427,6 +1558,8 @@ impl Daemon {
         }
         d.mark_orphans().map_err(|f| io::Error::other(format!("{f:?}")))?;
         d.requeue();
+        // the uploads no live run holds and those over an hour old, after the runs the start ended
+        d.sweep_uploads();
         // the pods of the priced managed routes are read while runs use them
         if d.inner.policy.routes.routes().any(|r| pod_price(&d.inner.policy.routes, &r.name).is_some()) {
             let inner = Arc::downgrade(&d.inner);
@@ -1486,6 +1619,113 @@ impl Daemon {
 
     pub fn config(&self) -> &Config {
         &self.inner.cfg
+    }
+
+    /// The most bytes of the body of an upload (`context_upload_limit_bytes` of `runbook.toml`).
+    pub fn upload_limit_bytes(&self) -> u64 {
+        self.inner.policy.context_upload_limit_bytes.unwrap_or(crate::context_upload::DEFAULT_LIMIT_BYTES)
+    }
+
+    fn contexts_dir(&self) -> PathBuf {
+        self.inner.cfg.state_dir.join(crate::context_upload::DIR)
+    }
+
+    /// Keeps an uploaded context (`crate::context_upload`) under `contexts/<id>/` and answers its id. The sweep runs
+    /// first; every entry is checked before anything is written, under the bounds of the copy into a workspace. The write
+    /// takes the walk lock of the process (`context_upload::walks`), and what a failed write left is removed under it.
+    pub fn upload_context(&self, body: &[u8]) -> Result<String, crate::context_upload::Refusal> {
+        use crate::context_upload::{keep, plan, private_dir, uploading, walks, Refusal};
+        self.sweep_uploads();
+        let plan = plan(body, &self.inner.policy.copy)?;
+        let contexts = self.contexts_dir();
+        private_dir(&contexts).map_err(|e| Refusal::Failed(format!("the directory of the uploads: {e}")))?;
+        let id = uuid::Uuid::now_v7().to_string();
+        let made = self.st().now_millis();
+        let _walk = walks();
+        keep(&plan, body, &contexts, &id, made).inspect_err(|_| self.discard(uploading(&contexts, &id)))?;
+        Ok(id)
+    }
+
+    /// The sweep of the uploads (`docs/daemon-api.md`, "An uploaded context"): an upload a run took is kept while that run
+    /// is live and removed once it is not; one no run took is removed one hour of the daemon's clock after it was made;
+    /// and every leftover, what a write or a removal left that failed or ran when the daemon stopped. It holds the walk
+    /// lock of the process (`context_upload::walks`) from its listing to its last removal: no write or removal runs
+    /// meanwhile, so every leftover it lists is older than its listing. The holders are read under the state's lock,
+    /// which every admission of an id takes too, and each upload is taken out of `contexts/` by a rename there; the files
+    /// are removed after the state's lock is let go.
+    fn sweep_uploads(&self) {
+        use crate::context_upload::{is_id, is_leftover, set_aside, walks, young};
+        let contexts = self.contexts_dir();
+        let _walk = walks();
+        let Ok(listing) = std::fs::read_dir(&contexts) else { return };
+        let names: Vec<String> = listing.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+        let mut gone = Vec::new();
+        {
+            let st = self.st();
+            let now = st.now_millis();
+            let mut holders: HashMap<&str, bool> = HashMap::new();
+            for r in st.runs() {
+                if let Some(id) = r.context_id.as_deref() {
+                    *holders.entry(id).or_insert(false) |= r.state.is_live();
+                }
+            }
+            for name in &names {
+                if is_leftover(name) {
+                    gone.push(contexts.join(name));
+                    continue;
+                }
+                if !is_id(name) {
+                    continue;
+                }
+                let remove = match holders.get(name.as_str()) {
+                    Some(live) => !live,
+                    None => !young(&contexts.join(name), now),
+                };
+                if remove {
+                    gone.extend(set_aside(&contexts, name));
+                }
+            }
+        }
+        for path in gone {
+            self.discard(path);
+        }
+    }
+
+    /// Removes what an upload left at `path`; a failure is said on standard error, and the next sweep lists what is left
+    /// and removes it again. The caller holds the walk lock (`context_upload::walks`).
+    fn discard(&self, path: PathBuf) {
+        if let Err(why) = crate::context_upload::discard(&path) {
+            eprintln!("runbook serve: an upload could not be removed, the next sweep tries again: {why}");
+        }
+    }
+
+    /// The tree of the upload `id` for a run that names it, read under the state's lock: `Err` is the outcome that refuses
+    /// it: `context-taken` while a live run holds it, else `no-such-context` when it is no upload id, no upload of the
+    /// daemon, taken by a run that copied it or ended, or older than one hour of the daemon's clock.
+    fn upload_for_run(&self, st: &State, id: &str) -> Result<PathBuf, &'static str> {
+        use crate::context_upload::{is_id, tree_of, young};
+        if !is_id(id) {
+            return Err("no-such-context");
+        }
+        let dir = self.contexts_dir().join(id);
+        let tree = tree_of(&dir);
+        match st.runs().iter().find(|r| r.context_id.as_deref() == Some(id)) {
+            Some(r) if r.state.is_live() && tree.is_some() => return Err("context-taken"),
+            Some(_) => return Err("no-such-context"),
+            None => {}
+        }
+        match tree {
+            Some(tree) if young(&dir, st.now_millis()) => Ok(tree),
+            _ => Err("no-such-context"),
+        }
+    }
+
+    /// Removes the upload a run took, if it is there: after its copy, and when the run ends or is cancelled before it.
+    fn remove_upload(&self, id: &str) {
+        let _walk = crate::context_upload::walks();
+        if let Some(gone) = crate::context_upload::set_aside(&self.contexts_dir(), id) {
+            self.discard(gone);
+        }
     }
 
     /// Read the state under its lock (the event streams, `api::sse`); `f` must not wait.
@@ -1667,6 +1907,9 @@ impl Daemon {
             return Err(Fault::Invalid(format!("idempotency_key is longer than {MAX_LABEL_CHARS} characters")));
         }
         check_workspace_exclude(&input.workspace_exclude)?;
+        if input.context_id.is_some() && input.context_path.is_some() {
+            return Err(context_given_twice("context_path"));
+        }
         draining_fault(&self.st())?;
         // The level and the kind of the run: the submit's, else the daemon's. Refused before anything is written.
         let terms = Terms { autonomy: input.autonomy.or(self.inner.policy.autonomy), decider: input.decider.clone().or_else(|| self.inner.policy.decider.clone()) };
@@ -1691,6 +1934,15 @@ impl Daemon {
         if matches!(context, Some(None)) {
             return refused("context-outside-roots", json!({"run_id": run_id}));
         }
+        // An uploaded context (`crate::context_upload`): read here, in the order of the outcomes, and again under the lock
+        // the run is written under. A replay of an idempotency key is not asked about: it answers the run that exists,
+        // which may be the one that took the upload.
+        let replay = input.idempotency_key.as_deref().is_some_and(|k| self.st().run_by_key(k).is_some());
+        if let (Some(id), false) = (&input.context_id, replay) {
+            if let Err(outcome) = self.upload_for_run(&self.st(), id) {
+                return refused(outcome, json!({"context_id": shown(id)}));
+            }
+        }
         // The run's model route: the submit's word, then the runbook's route entries, then the daemon's default; a refusal
         // lists the declared routes.
         let programs = self.inner.runtime.program_steps(&input.runbook_id, input.runbook_version.as_deref());
@@ -1704,7 +1956,6 @@ impl Daemon {
         // Can the routes take the run (docs/model-routes.md, section 3)? Read before anything is written; no call, no
         // wake. A gateway not ready is 503, an alias it does not list route-refused, a model not callable a wait. A replay
         // of an idempotency key is not asked about: it answers the run that exists (below), as a delegation's does.
-        let replay = input.idempotency_key.as_deref().is_some_and(|k| self.st().run_by_key(k).is_some());
         let wait = match &route {
             None => None,
             Some(_) if replay => None,
@@ -1755,6 +2006,14 @@ impl Daemon {
                 return Ok(out);
             }
         }
+        // the upload again, under the lock its run is written under: no second run takes it in between
+        let context_dir = match &input.context_id {
+            Some(id) => match self.upload_for_run(&st, id) {
+                Ok(tree) => Some(tree),
+                Err(outcome) => return refused(outcome, json!({"context_id": shown(id)})),
+            },
+            None => context_dir,
+        };
 
         let payload = json!({"run_id": run_id, "runbook_id": input.runbook_id, "confinement": confinement});
         let admitted = Admitted {
@@ -1763,6 +2022,7 @@ impl Daemon {
             runbook_version: input.runbook_version,
             intake: input.intake,
             context_path: input.context_path,
+            context_id: input.context_id,
             context_dir,
             workspace_exclude: input.workspace_exclude,
             settings,
@@ -1798,6 +2058,7 @@ impl Daemon {
             runbook_version: a.runbook_version.clone(),
             intake: a.intake.clone(),
             context_path: a.context_path,
+            context_id: a.context_id.clone(),
             settings: a.settings.clone(),
             confinement: a.confinement,
             confinement_source: Some(a.source),
@@ -1909,9 +2170,11 @@ impl Daemon {
         let delegated = st.events_after(Some(run_id), None, 0).iter().find(|e| e.kind == crate::delegation::DELEGATED_EVENT).map(|e| e.record.get("route").and_then(Value::as_str).unwrap_or_default().to_owned());
         let (state_dir, workspace_dir) = (st.run_dir(run_id), st.workspace_dir(run_id));
         drop(st);
-        let context_dir = match &r.context_path {
-            None => None,
-            Some(p) => Some(self.context_under_roots(p).ok_or_else(|| "the run's context lies under no context root of the daemon now".to_owned())?),
+        let context_dir = match (&r.context_path, &r.context_id) {
+            (Some(p), _) => Some(self.context_under_roots(p).ok_or_else(|| "the run's context lies under no context root of the daemon now".to_owned())?),
+            // the run holds its upload across the restart: the sweep keeps it while the run is live
+            (None, Some(id)) => Some(crate::context_upload::tree_of(&self.contexts_dir().join(id)).filter(|_| crate::context_upload::is_id(id)).ok_or_else(|| "the run's uploaded context is gone".to_owned())?),
+            (None, None) => None,
         };
         let routes = match &r.model_route {
             None => None,
@@ -1960,6 +2223,9 @@ impl Daemon {
             }
         }
         check_workspace_exclude(&input.workspace_exclude)?;
+        if input.context_id.is_some() && input.workspace.is_some() {
+            return Err(context_given_twice("workspace"));
+        }
         draining_fault(&self.st())?;
         let terms = Terms { autonomy: self.inner.policy.autonomy, decider: self.inner.policy.decider.clone() };
         check_terms(&terms, &self.inner.policy.kinds).map_err(Fault::Invalid)?;
@@ -2012,6 +2278,14 @@ impl Daemon {
         if matches!(context, Some(None)) {
             return refused("context-outside-roots", json!({"run_id": run_id}));
         }
+        // an uploaded context, as a submit's: here in the order of the outcomes and again under the lock; a replay is not
+        // asked about
+        let replay = input.idempotency_key.as_deref().is_some_and(|k| self.st().run_by_key(k).is_some());
+        if let (Some(id), false) = (&input.context_id, replay) {
+            if let Err(outcome) = self.upload_for_run(&self.st(), id) {
+                return refused(outcome, json!({"context_id": shown(id)}));
+            }
+        }
         let change = match change {
             None => None,
             Some(Ok(change)) => Some(change),
@@ -2027,7 +2301,6 @@ impl Daemon {
         if path == Some("named") {
             self.inner.runtime.check_runbook(&runbook_id, None).map_err(Fault::Invalid)?;
         }
-        let replay = input.idempotency_key.as_deref().is_some_and(|k| self.st().run_by_key(k).is_some());
         // The delegation's route takes the readiness check of a run's (`route_wait`); a replay is not asked about. A delegation
         // whose path is still open is classified by a call to the daemon's classifier route: that route is read with it.
         let wait = if replay {
@@ -2066,7 +2339,14 @@ impl Daemon {
                 return Ok(out);
             }
         }
-        let submitted = json!({"run_id": run_id, "runbook_id": runbook_id, "confinement": confinement});
+        let context_dir = match &input.context_id {
+            Some(id) => match self.upload_for_run(&st, id) {
+                Ok(tree) => Some(tree),
+                Err(outcome) => return refused(outcome, json!({"context_id": shown(id)})),
+            },
+            None => context_dir,
+        };
+        let submitted =json!({"run_id": run_id, "runbook_id": runbook_id, "confinement": confinement});
         // a delegation the run classifies holds no path until it starts: the run event `runbook.delegation-resolved` names it then
         let mut event = json!({"route": route, "protocol": runbook_id});
         if let Some(path) = path {
@@ -2091,6 +2371,7 @@ impl Daemon {
             runbook_version: None,
             intake: input.request,
             context_path: input.workspace,
+            context_id: input.context_id,
             context_dir,
             workspace_exclude: input.workspace_exclude,
             settings,
@@ -2119,6 +2400,7 @@ impl Daemon {
             Some(s) if !s.is_live() => return Ok(refuse("cancel-run", "already-ended", json!({"run_id": id}))),
             Some(_) => {}
         }
+        let upload = st.run(&id).and_then(|r| r.context_id.clone());
         record_event_locked(&mut st, &id, "runbook.cancel-requested", json!({"run_id": id}))?;
         let now = st.now();
         if let Some(until) = parse_instant(&now) {
@@ -2134,6 +2416,10 @@ impl Daemon {
             flag.store(true, Ordering::SeqCst);
         }
         self.inner.runtime.cancel(&id);
+        // the run that took an upload and ended before its copy leaves none behind
+        if let Some(upload) = upload {
+            self.remove_upload(&upload);
+        }
         Ok(done("cancel-run", "cancelled", vec![("RunCancelled", json!({"run_id": id}))]))
     }
 
@@ -2335,24 +2621,24 @@ impl Daemon {
 
     pub fn runs(&self) -> Vec<Value> {
         let st = self.st();
-        run_rows(&st, st.runs().iter().rev())
+        run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev())
     }
 
     pub fn runs_of_session(&self, session_id: &str) -> Vec<Value> {
         let st = self.st();
-        run_rows(&st, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id)))
+        run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id)))
     }
 
     pub fn runs_in_state(&self, state: &str) -> Result<Vec<Value>, Fault> {
         let state = parse_state(state)?;
         let st = self.st();
-        Ok(run_rows(&st, st.runs().iter().rev().filter(|r| r.state == state)))
+        Ok(run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.state == state)))
     }
 
     pub fn runs_of_session_in_state(&self, session_id: &str, state: &str) -> Result<Vec<Value>, Fault> {
         let state = parse_state(state)?;
         let st = self.st();
-        Ok(run_rows(&st, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id) && r.state == state)))
+        Ok(run_rows(&st, &self.inner.policy.routes, st.runs().iter().rev().filter(|r| r.session_id.as_deref() == Some(session_id) && r.state == state)))
     }
 
     /// The view `RunDetail` (wire name `run`): zero or one row.
@@ -2364,6 +2650,7 @@ impl Daemon {
             .map(|r| {
                 let mut row = run_row(&st, r);
                 let m = row.as_object_mut().unwrap();
+                put_pod_time(m, &st, &self.inner.policy.routes, r);
                 m.insert("intake".into(), json!(r.intake));
                 let mut settings = r.settings.clone();
                 if let Some(used) = used {
@@ -2698,10 +2985,13 @@ impl Daemon {
 
     /// The view `Catalog` (wire name `catalog`, `docs/model-routes.md` section 10): one row with what a delegation may name.
     /// `routes`: the rows of the view `routes` (the gateways read at most once every [`crate::routes::READ_EVERY_MILLIS`])
-    /// with the prices of the daemon's file; the wait is the row's own (`start_wait_seconds`). `runbooks`: the rows of the view `runbooks` with what the runtime
+    /// with the prices of the daemon's file (per million tokens, and a managed route's `price_per_hour_micro_usd`); the wait is the
+    /// row's own (`start_wait_seconds`), and so is `wake_on_submit`. `gateways`: each declared gateway in order of name, `name`
+    /// and `base_url` as the file declares it, also one no route names. `runbooks`: the rows of the view `runbooks` with what the runtime
     /// says of each (`Runtime::runbook_facts`) and the admission of its route entries (`crate::admission`) against those
     /// routes and the default route. `delegation`: the members of `Delegate` as the OpenAPI document gives them, the paths,
-    /// the default and classifier routes, the level and the most bytes of a request. No address, token or path.
+    /// the default and classifier routes, the level and the most bytes of a request. The addresses of the gateways are in
+    /// `gateways`, by name, and nowhere else; no token, token file or path of one, and no path of the host.
     pub fn catalog(&self) -> Vec<Value> {
         use crate::admission::{admit, parse, Facts};
         let table = self.inner.routes.table().clone();
@@ -2714,7 +3004,11 @@ impl Daemon {
                 if let (Some(route), Some(m)) = (declared, row.as_object_mut()) {
                     // the prices go after what the gateway said, before the row's `start_wait_seconds` and figures
                     let mut at = m.keys().take_while(|k| READ_MEMBERS.contains(&k.as_str())).count();
-                    let prices = [("price_in_micro_usd_per_mtok", route.prices.in_micro_usd_per_mtok), ("price_out_micro_usd_per_mtok", route.prices.out_micro_usd_per_mtok)];
+                    let prices = [
+                        ("price_in_micro_usd_per_mtok", route.prices.in_micro_usd_per_mtok),
+                        ("price_out_micro_usd_per_mtok", route.prices.out_micro_usd_per_mtok),
+                        ("price_per_hour_micro_usd", route.wake.price_per_hour_micro_usd),
+                    ];
                     for (key, value) in prices {
                         if let Some(n) = value {
                             m.shift_insert(at, key.into(), json!(n));
@@ -2807,7 +3101,9 @@ impl Daemon {
             delegation.insert("confinement".into(), json!(level));
         }
         delegation.insert("request_limit".into(), json!(MAX_INTAKE_BYTES));
-        vec![json!({"routes": routes, "runbooks": runbooks, "delegation": delegation})]
+        // a gateway by name and address, never its token or token file (`Gateway` holds them apart)
+        let gateways: Vec<Value> = table.gateways().map(|g| json!({"name": g.name(), "base_url": g.base_url()})).collect();
+        vec![json!({"routes": routes, "gateways": gateways, "runbooks": runbooks, "delegation": delegation})]
     }
 
     /// The view `Runbooks` (wire name `runbooks`): the runtime's own runbooks and the entries of
@@ -3211,6 +3507,8 @@ impl Daemon {
 
     fn run_thread(&self, request: StartRequest, wait: Option<RouteWait>, cancel: &AtomicBool) {
         let run_id = request.run_id.clone();
+        let upload = self.st().run(&run_id).and_then(|r| r.context_id.clone());
+        let mut held = HeldUpload { daemon: self.clone(), run_id: run_id.clone(), id: upload };
         let keyed = self.wait_for_key(&run_id, cancel);
         // the run holds its serial key until this thread returns: the runtime has let it go then
         let _taken_up = (!matches!(keyed, Keyed::Left)).then(|| TakenUp { daemon: self.clone(), run_id: run_id.clone() });
@@ -3240,7 +3538,10 @@ impl Daemon {
         if let (Some(from), false) = (&request.context_dir, cancel.load(Ordering::SeqCst)) {
             // `.git`, the daemon's exclude list and the run's own are left out, within the daemon's bounds (`crate::context_copy`)
             let extra = self.workspace_exclude_of(&run_id);
-            match crate::context_copy::copy(from, &request.workspace_dir, &self.inner.policy.copy, &extra) {
+            let copied = crate::context_copy::copy(from, &request.workspace_dir, &self.inner.policy.copy, &extra);
+            // an uploaded context is read once: it goes whether the copy was made or failed
+            held.release();
+            match copied {
                 Ok(copied) => {
                     let _ = self.record_run_event(&run_id, crate::context_copy::COPIED_EVENT, copied.record());
                 }
@@ -3661,6 +3962,7 @@ fn run_row(st: &State, r: &Run) -> Value {
     if let Some(wait) = key_wait(st, r) {
         m.insert("key_wait".into(), json!(wait));
     }
+    put(&mut m, "context_id", &r.context_id);
     m.insert("submitted_at".into(), json!(r.submitted_at));
     put(&mut m, "started_at", &r.started_at);
     put(&mut m, "ended_at", &r.ended_at);
@@ -3689,8 +3991,16 @@ fn delegation_of(events: &[&RunEvent]) -> Option<Map<String, Value>> {
     Some(m)
 }
 
-fn run_rows<'a>(st: &State, runs: impl Iterator<Item = &'a Run>) -> Vec<Value> {
-    runs.map(|r| run_row(st, r)).collect()
+/// The rows of the runs views: [`run_row`] and, for a live run on a priced managed route, `pod_time` ([`put_pod_time`]).
+fn run_rows<'a>(st: &State, routes: &crate::routes::RouteTable, runs: impl Iterator<Item = &'a Run>) -> Vec<Value> {
+    runs.map(|r| {
+        let mut row = run_row(st, r);
+        if let Some(m) = row.as_object_mut() {
+            put_pod_time(m, st, routes, r);
+        }
+        row
+    })
+    .collect()
 }
 
 /// What a run that waits on its serial key says: `waiting on key <k> behind run <id>`, the run ahead of it now
