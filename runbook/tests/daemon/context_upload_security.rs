@@ -51,21 +51,50 @@ fn peak_kib() -> u64 {
     line.split_whitespace().nth(1).unwrap().parse().unwrap()
 }
 
-/// A path of 2048 one-byte names (4095 bytes, under the 4096 bound) implies 2047 directories; the plan keeps each one's
-/// full prefix twice (the map of seen paths and the entry list), so its memory grows with the square of the depth. With
-/// the default `copy_max_entries` (50,000) about 24 such paths fit one archive of about 130 KB.
+/// A path of 256 names of 15 bytes (4095 bytes, at the depth bound and under the 4096 bound) implies 255 directories. A
+/// plan that keeps each implied directory's full prefix grows with the square of the depth; 150 such paths, each
+/// distinct from its first name (38,400 entries, under the default `copy_max_entries` of 50,000), fit one archive of
+/// under 1 MB.
 #[test]
 fn the_plan_of_one_deep_path_holds_memory_bounded_by_the_body() {
-    let deep = vec!["x"; 2048].join("/");
-    assert_eq!(deep.len(), 4095);
-    let body = Tar::new().entry(deep.as_bytes(), b'0', b"x", 0o644, b"").end();
+    let mut tar = Tar::new();
+    for i in 0..150 {
+        let mut names: Vec<String> = vec!["abcdefghijklmno".to_owned(); 256];
+        names[0] = format!("{i:015}");
+        let deep = names.join("/");
+        assert_eq!(deep.len(), 4095);
+        tar = tar.entry(deep.as_bytes(), b'0', b"x", 0o644, b"");
+    }
+    let body = tar.end();
     let before = peak_kib();
     let planned = plan(&body, &CopyRules::default());
     let after = peak_kib();
-    assert!(planned.is_ok(), "the path is within every bound of the contract");
+    assert!(planned.is_ok(), "every path is within every bound of the contract: {:?}", planned.err());
     drop(planned);
     let grown_mib = (after.saturating_sub(before)) / 1024;
     assert!(grown_mib < 64, "a body of {} bytes made the plan's peak memory grow by {grown_mib} MiB", body.len());
+}
+
+/// A path of more than 256 names is refused `context-path-too-deep`, whatever its length in bytes.
+#[test]
+fn a_path_of_more_than_256_names_is_refused_context_path_too_deep() {
+    let at = |n: usize| Tar::new().entry(vec!["x"; n].join("/").as_bytes(), b'0', b"x", 0o644, b"").end();
+    assert_eq!(code_of(&at(256)), "taken");
+    assert_eq!(code_of(&at(257)), "context-path-too-deep");
+    assert_eq!(code_of(&at(2048)), "context-path-too-deep");
+    // a directory entry counts its names the same, and a ./ part is no name
+    let dir = format!("{}/", vec!["x"; 257].join("/"));
+    assert_eq!(code_of(&Tar::new().entry(dir.as_bytes(), b'5', b"", 0o755, b"").end()), "context-path-too-deep");
+    let dotted = format!("./{}", vec!["x"; 256].join("/"));
+    assert_eq!(code_of(&Tar::new().entry(dotted.as_bytes(), b'0', b"x", 0o644, b"").end()), "taken");
+    match plan(&at(257), &CopyRules::default()) {
+        Err(refused) => {
+            let body = refused.body();
+            assert_eq!((body["refused"].as_str(), body["bound"].as_u64(), refused.status()), (Some("context-path-too-deep"), Some(256), 400), "{body}");
+            assert!(body["entry"].is_string(), "{body}");
+        }
+        Ok(_) => panic!("taken"),
+    }
 }
 
 // ---- the parser's refusals that the suite does not name ----
@@ -187,18 +216,46 @@ fn of_many_submits_racing_for_one_id_exactly_one_takes_it() {
 
 // ---- removal of a deep upload ----
 
-/// A path of 2048 names is within the contract, so an upload of it is kept 2048 directories deep. Its removal must not
-/// depend on holding one descriptor per level: a daemon under a common service limit of 1024 open files (systemd's
-/// default soft `LimitNOFILE`) must still remove it when it expires. The limit is set for this test's own process.
+/// A path of 2048 names is refused at the upload (`context-path-too-deep`); one of 256, the bound, is kept 256
+/// directories deep. Its removal must hold well under a common service limit of 1024 open files (systemd's default soft
+/// `LimitNOFILE`): the daemon still removes it when it expires. The limit is set for this test's own process.
 #[test]
 fn an_expired_upload_of_a_deep_tree_is_removed_under_a_1024_descriptor_limit() {
     let limit = libc::rlimit { rlim_cur: 1024, rlim_max: 1024 };
     // SAFETY: setrlimit with a valid struct; it lowers this test process's own limit
     assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
     let r = Rig::new("cus-deep", Opts::default());
-    let deep = vec!["x"; 2048].join("/");
+    let too_deep = vec!["x"; 2048].join("/");
+    let refused = r.d().upload_context(&Tar::new().entry(too_deep.as_bytes(), b'0', b"x", 0o644, b"").end()).unwrap_err();
+    assert_eq!(refused.code(), "context-path-too-deep");
+    let deep = vec!["x"; 256].join("/");
     let id = r.d().upload_context(&Tar::new().entry(deep.as_bytes(), b'0', b"x", 0o644, b"").end()).unwrap();
+    assert!(r.upload_dir(&id).join("tree").join(&deep).is_file(), "the upload is kept 256 deep");
     r.clock.set_millis(1_800_000_000_000 + 61 * 60_000);
     let fresh = r.d().upload_context(&Tar::new().file("a", b"x").end()).unwrap();
     assert_eq!(r.contexts(), vec![fresh], "the expired deep upload {id} is gone, set aside or not");
+}
+
+/// A removal that fails is not dropped: what it left is removed by the next sweep once it can be.
+#[test]
+fn a_removal_that_fails_is_retried_by_the_next_sweep() {
+    use std::os::unix::fs::PermissionsExt;
+    let r = Rig::new("cus-retry", Opts::default());
+    let id = r.d().upload_context(&Tar::new().dir("d").file("d/f", b"x").end()).unwrap();
+    let d = r.upload_dir(&id).join("tree/d");
+    // a directory the daemon cannot remove a file from (as root the mode does not hold: nothing to show then)
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+    if std::fs::File::create(d.join("probe")).is_ok() {
+        return;
+    }
+    r.clock.set_millis(1_800_000_000_000 + 61 * 60_000);
+    let fresh = r.d().upload_context(&Tar::new().file("a", b"x").end()).unwrap();
+    let left: Vec<String> = r.contexts().into_iter().filter(|n| *n != fresh).collect();
+    assert_eq!(left.len(), 1, "the failed removal leaves its tree set aside: {left:?}");
+    assert!(left[0].starts_with(".gone-"), "{left:?}");
+    std::fs::set_permissions(r.dir.join("state/contexts").join(&left[0]).join("tree/d"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let third = r.d().upload_context(&Tar::new().file("b", b"x").end()).unwrap();
+    let mut want = vec![fresh, third];
+    want.sort();
+    assert_eq!(r.contexts(), want, "the next sweep removed what the failed one left");
 }

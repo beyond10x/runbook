@@ -1,7 +1,8 @@
 //! Adversary cases for story a-dispatch-uploads-its-context: a checkout uploaded as an archive and submitted by id,
 //! against the same checkout submitted by `context_path`. `docs/daemon-api.md` ("An uploaded context") and ESS
-//! (`sdc.daemon.ContextId`) say the run copies an upload "as it copies a context_path", and that the bounds of an
-//! upload are "counted as the copy counts them". Every daemon reads a `SetClock`.
+//! (`sdc.daemon.ContextId`) say the run copies an upload as it copies a context_path, with the modes of the store (0700
+//! for a directory and a file with an exec bit, else 0600), and that an upload counts every entry and byte it stores,
+//! so its count is at least the copy's. Every daemon reads a `SetClock`.
 
 use super::context_upload::{Opts, Rig, Tar};
 use runbook::commands::SubmitRun;
@@ -76,24 +77,26 @@ fn workspace_of(r: &Rig, f: impl FnOnce(&mut SubmitRun)) -> PathBuf {
 
 /// "The run copies it into its workspace as it copies a context_path", read with a real `git archive --format=tar`:
 /// a context_path copy keeps a file's permission bits (`context_copy::set_mode`), so the workspace of the checkout
-/// holds `0644` and `0755`; the workspace of the same checkout uploaded holds the store's `0600` and `0700`.
+/// holds `0644` and `0755`; the workspace of the same checkout uploaded holds the store's `0600` and `0700`: the exec
+/// bit survives, the bits of the group and of others do not.
 #[test]
-fn adv_cu_an_uploaded_checkout_keeps_the_file_modes_its_context_path_copy_keeps() {
+fn adv_cu_an_uploaded_checkout_keeps_the_exec_bit_its_context_path_copy_keeps() {
     let r = Rig::new("adv-cu-git-modes", Opts { http: true, ..Opts::default() });
     let repo = checkout(&r);
     let archive = git(&repo, &["archive", "--format=tar", "HEAD"]);
     let id = r.upload_ok(&archive);
     let by_id = workspace_of(&r, |s| s.context_id = Some(id.clone()));
     let by_path = workspace_of(&r, |s| s.context_path = Some(repo.to_string_lossy().into_owned()));
-    assert_eq!(modes(&by_id), modes(&by_path), "left: by context_id, right: by context_path");
+    let stored: BTreeMap<String, u32> = modes(&by_path).into_iter().map(|(k, m)| (k, if m & 0o111 != 0 { 0o700 } else { 0o600 })).collect();
+    assert_eq!(modes(&by_id), stored, "left: by context_id, right: by context_path as the store keeps it");
+    assert_eq!(modes(&by_id).get("bin/run.sh"), Some(&0o700), "the executable stays executable");
 }
 
 /// A tree with `.git/` and an excluded `target/`: the copy of a context_path counts each of them once and does not
-/// enter it (`context_copy::plan`), so it takes the tree under `copy_max_entries = 4`. The documentation
-/// says an upload is "counted as the copy counts them"; the same tree as an archive is refused
-/// `context-upload-over-bound`.
+/// enter it (`context_copy::plan`), so it takes the tree under `copy_max_entries = 4`. An upload counts every entry it
+/// stores (docs/daemon-api.md), so the same tree as an archive is refused `context-upload-over-bound`.
 #[test]
-fn adv_cu_an_upload_counts_its_entries_as_the_copy_of_a_context_path_counts_them() {
+fn adv_cu_an_upload_counts_every_entry_it_stores_where_the_copy_of_a_context_path_skips_some() {
     let opts = || Opts { http: true, copy: CopyRules { max_entries: 4, ..CopyRules::default() }, ..Opts::default() };
     let r = Rig::new("adv-cu-count-entries", opts());
     let dir = r.dir.join("ctx/tree");
@@ -108,14 +111,15 @@ fn adv_cu_an_upload_counts_its_entries_as_the_copy_of_a_context_path_counts_them
     for i in 0..5 {
         tar = tar.file(&format!(".git/objects/o{i}"), b"o").file(&format!("target/t{i}"), b"t");
     }
-    let resp = r.upload(&tar.end());
-    assert_eq!(resp.status, 201, "the same tree as an upload: {}", resp.text());
+    // the upload counts every entry it stores, .git and the excluded target/ included: at least the copy's count
+    let answer = r.refused(&tar.end(), "context-upload-over-bound");
+    assert_eq!((answer["key"].as_str(), answer["bound"].as_u64()), (Some("copy_max_entries"), Some(4)), "{answer}");
 }
 
 /// The same for bytes: an excluded `target/` file over `copy_max_bytes` is skipped by the copy of a context_path and
 /// counted by the upload.
 #[test]
-fn adv_cu_an_upload_counts_its_bytes_as_the_copy_of_a_context_path_counts_them() {
+fn adv_cu_an_upload_counts_every_byte_it_stores_where_the_copy_of_a_context_path_skips_some() {
     let opts = || Opts { http: true, copy: CopyRules { max_bytes: 100, ..CopyRules::default() }, ..Opts::default() };
     let r = Rig::new("adv-cu-count-bytes", opts());
     let dir = r.dir.join("ctx/tree");
@@ -123,6 +127,7 @@ fn adv_cu_an_upload_counts_its_bytes_as_the_copy_of_a_context_path_counts_them()
     write(&dir.join("target/app"), &[2; 500], 0o755);
     let by_path = workspace_of(&r, |s| s.context_path = Some(dir.to_string_lossy().into_owned()));
     assert!(by_path.join("a").is_file(), "the copy of the context_path takes the tree under the bound");
-    let resp = r.upload(&Tar::new().file("a", &[1; 10]).dir("target").file_mode("target/app", &[2; 500], 0o755).end());
-    assert_eq!(resp.status, 201, "the same tree as an upload: {}", resp.text());
+    // the upload counts every byte it stores, the excluded target/ included
+    let answer = r.refused(&Tar::new().file("a", &[1; 10]).dir("target").file_mode("target/app", &[2; 500], 0o755).end(), "context-upload-over-bound");
+    assert_eq!((answer["key"].as_str(), answer["bound"].as_u64()), (Some("copy_max_bytes"), Some(100)), "{answer}");
 }
