@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdc.invalid/errors/sdc.daemon.ContextTaken.schema.json",
+  "title": "ContextTaken payload",
+  "description": "A live run holds the uploaded context and has not copied it yet (ContextId): one upload goes to one run. Nothing was submitted, and the run that holds it is unaffected. The handler reports the fact in `context_free`.",
+  "x-ess-name": "sdc.daemon.ContextTaken",
+  "x-ess-kind": "error-payload",
+  "type": "object",
+  "properties": {
+    "context_id": {
+      "$ref": "#/$defs/sdc.daemon.ContextId"
+    }
+  },
+  "required": [
+    "context_id"
+  ],
+  "additionalProperties": false,
+  "x-ess-provenance": {
+    "system": "sdc",
+    "specification_version": "v1",
+    "contract_digest": "slice-sha256/2:669efed1aba52c6ae6c948f73a4b54a24aa9e312ca9becfd32c6e643d1b547b8",
+    "regenerate": "ess generate"
+  },
+  "$defs": {
+    "sdc.daemon.ContextId": {
+      "title": "ContextId",
+      "description": "The id of a context a client uploaded (story a-dispatch-uploads-its-context): a UUID the daemon mints, as it mints run ids, and answers to `POST /daemon/commands/upload-context`, `{\"context_id\": \"<id>\"}` (201). That route is outside this specification: its body is a plain tar archive (`Content-Type: application/x-tar`, as `git archive --format=tar` makes it; no gzip), not JSON, so it is documented in docs/daemon-api.md (\"An uploaded context\"), as the security floor's 401, 403 and 415 are; it goes through the same token as every client command. Its body has its own limit, `context_upload_limit_bytes` of runbook.toml (default 64 MiB), refused 413 as an over-long body of a command is. The daemon checks every entry before it keeps the upload under its state directory (`contexts/<id>/`), and a refusal is 400 `{refused, message}` with one of the codes `context-not-tar` (the first 512-byte block is no tar header: a gzip body, an empty body, a checksum that does not hold, no ustar magic), `context-archive-unreadable` (an archive that starts well and then fails: a truncated block, a bad checksum later), `context-entry-refused` (the entry and its kind named: an absolute path, a `..` or empty part, a NUL, a path over 4096 bytes or a name over 255, a link whose target is absolute or leaves the tree, a hard link to no earlier entry, an entry through an earlier link, a device, a fifo, a sparse entry or any type that is not a file, a directory or a link, a path twice), `context-path-too-deep` (a path of more than 256 names, the entry and the bound named) or `context-upload-over-bound` (more entries than `[delegation] copy_max_entries` or more unpacked bytes than `copy_max_bytes`, counting every entry and byte the upload stores, `.git` and the daemon's excluded paths included, so its count is at least the copy's); nothing is kept then. The upload is stored with directories 0700, files 0700 when the archive gave any execute bit and else 0600, no set-id or sticky bit, and the run's workspace carries those modes. SubmitRun and Delegate name the id in `context_id`, in place of `context_path` and `workspace`: both given is refused 400 `context-given-twice` before anything is written; an id that names no upload (unknown, expired, or taken by a run that copied it or ended) is refused no-such-context, and one a live run holds context-taken. A context id is the daemon's own directory and is not held against the context roots. The run copies the upload into its workspace as it copies a ContextPath, and the daemon removes the upload after that copy (also when it failed), when the run ended or was cancelled before it copied, and an upload no run took one hour of the daemon's clock after it was made; the sweep runs at each upload and at the daemon's start, and an expired id is refused whether or not the sweep has run.",
+      "x-ess-name": "sdc.daemon.ContextId",
+      "x-ess-kind": "newtype",
+      "type": "string"
+    }
+  }
+}

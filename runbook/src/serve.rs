@@ -81,6 +81,10 @@ pub struct ServeArgs {
     /// context leaves out and its bounds (`crate::context_copy`). Not an option: the binary fills it from the file.
     #[arg(skip)]
     pub copy_rules: crate::context_copy::CopyRules,
+    /// `context_upload_limit_bytes` of `runbook.toml`: the most bytes of the body of an upload (`crate::context_upload`).
+    /// Not an option: the binary fills it from the file; none: the default.
+    #[arg(skip)]
+    pub context_upload_limit_bytes: Option<u64>,
     /// `[repositories.<name>]` of `runbook.toml`: the repositories a delegation may change (`crate::handback`), their token
     /// files checked. Not an option: the binary fills it from the file.
     #[arg(skip)]
@@ -372,7 +376,7 @@ pub fn start(args: &ServeArgs, env: &Env, presets: &[&str]) -> Result<Prepared, 
     let cfg = Config { state_dir: state, confinement_floor: floor, context_roots, runbook_dir, principal };
     // The route `default` of a lone `[gateway]` serves a model run only with the loom runtime, which has the relay.
     let gateway_route = args.route_table.clone().filter(|t| !t.is_empty() && relay.is_some());
-    let policy = Policy { default_confinement, autonomy, decider: args.decider.clone(), kinds, routes: args.routes.clone(), gateway_route, repositories: args.repositories.clone(), copy: args.copy_rules.clone() };
+    let policy = Policy { default_confinement, autonomy, decider: args.decider.clone(), kinds, routes: args.routes.clone(), gateway_route, repositories: args.repositories.clone(), copy: args.copy_rules.clone(), context_upload_limit_bytes: args.context_upload_limit_bytes };
     let daemon = Daemon::start_with(cfg, policy, runtime).map_err(|e| format!("state directory: {e}"))?;
     // the relay holds each call against its route's daily caps, on the daemon's figures of the day (`crate::route_day`)
     if let Some(r) = &relay {

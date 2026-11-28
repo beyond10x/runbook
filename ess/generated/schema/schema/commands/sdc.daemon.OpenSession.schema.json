@@ -27,7 +27,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:297ebf863ab8c85332e32fbb586e0f928a346d0b67a006e47a72eac7f677fb4c",
+    "contract_digest": "slice-sha256/2:3395e0c8ccbfd9af0ca380f21794baa3283eb4bf5da6655c96c48888fafdde7d",
     "regenerate": "ess generate"
   },
   "$defs": {

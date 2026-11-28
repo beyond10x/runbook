@@ -58,6 +58,9 @@ fn close(fx: &Fx, id: &str) {
 struct Setup {
     fx: Fx,
     inside: PathBuf,
+    /// An uploaded context a live run holds (`held`): the condition of context-taken. Made only by the test that asks
+    /// for it, since its runs do not end on their own.
+    taken: Option<String>,
 }
 
 impl Setup {
@@ -72,7 +75,23 @@ impl Setup {
         let mut first = base();
         first.idempotency_key = Some("used".into());
         fx.submit_with(first);
-        Setup { fx, inside }
+        Setup { fx, inside, taken: None }
+    }
+
+    /// An upload held by a run that waits on its serial key behind a sleeping run (`Setup::taken`).
+    fn hold_an_upload(&mut self) {
+        let id = self.fx.d().upload_context(&super::context_upload::Tar::new().file("a", b"a").end()).unwrap();
+        let mut head = base();
+        head.runbook_id = "hold".into();
+        head.serial_key = Some("held".into());
+        let head = self.fx.submit_with(head);
+        self.fx.wait_state(&head, "Running");
+        let mut holder = base();
+        holder.serial_key = Some("held".into());
+        holder.context_id = Some(id.clone());
+        let holder = self.fx.submit_with(holder);
+        self.fx.wait_state(&holder, "WaitingOnKey");
+        self.taken = Some(id);
     }
 
     fn make(&self, outcome: &str, req: &mut SubmitRun, daemon: &mut String) {
@@ -80,6 +99,8 @@ impl Setup {
             "intake-too-large" => req.intake = "a".repeat(MAX_INTAKE_BYTES + 1),
             "no-runbook" => req.runbook_id = "nothing".into(),
             "context-outside-roots" => req.context_path = Some(self.fx.dir.to_string_lossy().into_owned()),
+            "no-such-context" => req.context_id = Some(super::context_upload::UNKNOWN.into()),
+            "context-taken" => req.context_id = Some(self.taken.clone().expect("hold_an_upload first")),
             "route-refused" => req.model_route = Some("no-such-route".into()),
             "no-daemon" => *daemon = "another-daemon".into(),
             "no-session" => req.session_id = Some("none".into()),
@@ -102,13 +123,33 @@ fn daemon_id(s: &Setup) -> String {
 
 #[test]
 fn every_pair_of_conditions_of_submit_run_answers_the_earlier_declared_outcome() {
-    let s = Setup::new("adv-order");
+    let mut s = Setup::new("adv-order");
+    s.hold_an_upload();
     let own = daemon_id(&s);
     let order = declared_submit_order();
     assert_eq!(
         order,
-        ["intake-too-large", "no-runbook", "context-outside-roots", "route-refused", "no-daemon", "no-session", "below-floor", "session-closed", "already-submitted", "submitted"]
+        [
+            "intake-too-large",
+            "no-runbook",
+            "context-outside-roots",
+            "no-such-context",
+            "context-taken",
+            "route-refused",
+            "no-daemon",
+            "no-session",
+            "below-floor",
+            "session-closed",
+            "already-submitted",
+            "submitted"
+        ]
     );
+    // One request names one context: a path and an id together are refused 400 before every outcome
+    // (context-given-twice), and two ids are not one request.
+    let one_context = ["context-outside-roots", "no-such-context", "context-taken"];
+    // A submit that repeats an idempotency key already used is not asked about its context id: the handler reports
+    // context_known and context_free true for it, so a retry of a submit that took an upload answers its first run.
+    let replay_skips_context = ["no-such-context", "context-taken"];
     // alone
     let mut report = vec![];
     let mut differs = vec![];
@@ -124,6 +165,20 @@ fn every_pair_of_conditions_of_submit_run_answers_the_earlier_declared_outcome()
         for b in &order[i + 1..] {
             // one session id cannot be missing and closed at once
             if (a == "no-session" && b == "session-closed") || b == "submitted" {
+                continue;
+            }
+            if one_context.contains(&a.as_str()) && one_context.contains(&b.as_str()) {
+                continue;
+            }
+            if replay_skips_context.contains(&a.as_str()) && b == "already-submitted" {
+                let (mut req, mut daemon) = (base(), own.clone());
+                s.make(a, &mut req, &mut daemon);
+                s.make(b, &mut req, &mut daemon);
+                let o = s.send(&daemon, req);
+                report.push(format!("    pair {a} > {b}: a replay is not asked about its context (got {})", o.name));
+                if o.name != "already-submitted" {
+                    differs.push(format!("{a} > {b}: got {}, a replay answers its first run", o.name));
+                }
                 continue;
             }
             let (mut req, mut daemon) = (base(), own.clone());

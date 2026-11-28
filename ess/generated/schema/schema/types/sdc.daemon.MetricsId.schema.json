@@ -5,7 +5,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:ab45c544c068cc89387051a240a3f310770467123fb509d8ce788e602c17a5c9",
+    "contract_digest": "slice-sha256/2:2519c10f71cb3cfed5276adc4e077db46f0128594b98c44c393954de707fdc60",
     "regenerate": "ess generate"
   },
   "$defs": {

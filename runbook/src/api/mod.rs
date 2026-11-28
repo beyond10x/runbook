@@ -5,6 +5,10 @@
 //! 400 for a body or query the command layer cannot take (the document has none), 401 from the
 //! security floor, 404 for any other path, 405 for a wrong method, 413 for a body over the limit.
 //! An event view asked with `Accept: text/event-stream` is a stream (`sse`).
+//!
+//! One route is not in the document: `POST /daemon/commands/upload-context` (`crate::context_upload`) takes a tar
+//! archive, not JSON, under a body limit of its own (`context_upload_limit_bytes`), and answers 201 with the upload's id
+//! or 400 with the refusal (`docs/daemon-api.md`, "An uploaded context").
 
 pub mod auth;
 pub mod routes;
@@ -75,6 +79,25 @@ async fn command_route(app: App, name: &'static str, request: Request) -> Respon
     }
 }
 
+/// The upload of a context: the body read under its own limit (refused on the declared length before any of it is
+/// read), then checked and kept off the workers.
+async fn upload_route(State(app): State<App>, request: Request) -> Response {
+    let limit = app.daemon.upload_limit_bytes();
+    let over = || refusal(StatusCode::PAYLOAD_TOO_LARGE, "request body too large", &format!("an upload is at most {limit} bytes (context_upload_limit_bytes)"));
+    let declared = request.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+    if declared.is_some_and(|n| n > limit) {
+        return over();
+    }
+    let Ok(body) = axum::body::to_bytes(request.into_body(), usize::try_from(limit).unwrap_or(usize::MAX)).await else { return over() };
+    let daemon = app.daemon.clone();
+    let kept = tokio::task::spawn_blocking(move || daemon.upload_context(&body)).await;
+    match kept {
+        Ok(Ok(id)) => json_response(StatusCode::CREATED, &json!({"context_id": id})),
+        Ok(Err(refused)) => json_response(StatusCode::from_u16(refused.status()).unwrap_or(StatusCode::BAD_REQUEST), &refused.body()),
+        Err(_) => refusal(StatusCode::INTERNAL_SERVER_ERROR, "internal error", "the upload's handler ended without an answer"),
+    }
+}
+
 async fn view_route(app: App, name: &'static str, query: HashMap<String, String>, request: Request) -> Response {
     if routes::EVENT_VIEWS.contains(&name) && routes::wants_stream(request.headers()) {
         return sse::answer(name, &app.daemon, &query, request.headers(), &app.streams, app.closing.clone());
@@ -137,6 +160,7 @@ pub fn router_full(daemon: Daemon, token: Option<&str>, streams: Streams, closin
             post(move |State(app): State<App>, request: Request| command_route(app, name, request)),
         );
     }
+    router = router.route(crate::context_upload::PATH, post(upload_route));
     for name in routes::VIEWS {
         router = router.route(
             &routes::view_path(name),

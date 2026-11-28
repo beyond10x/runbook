@@ -27,6 +27,7 @@ fn run(id: &str) -> Run {
         runbook_version: None,
         intake: "text".into(),
         context_path: None,
+        context_id: None,
         settings: BTreeMap::new(),
         confinement: Confinement::Linux,
         confinement_source: None,
