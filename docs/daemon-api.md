@@ -165,7 +165,7 @@ Every view is a `GET` to `/daemon/views/<name>`, its parameters in the query.
 | `products` | `run_id` | one row: the files the run wrote under its `work/` directory (`files`, each `path`, `size`, `modified_at`), `hidden`, `left_out` and `cut` (below) |
 | `product` | `run_id`, `path` | one row: one file of the run's `work/` directory, its text up to 1 MiB (below) |
 | `cases` | `run_id` | the case tree of the run, a row per case: `case_id`, `parent`, `name`, `protocol`, `case_state`, `outcome` (below) |
-| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route with a wake cap `wake_on_submit` and the day's wake figures, for one with a pod price the day's pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
+| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route the wake keys its file sets (`wake_on_submit`, `wake_cost_micro_usd`), with a wake cap the day's wake figures, for one with a pod price the day's pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
 | `delegation-result` | `run_id` | one row: what a delegation's run has come to, its result text and its calls (below, "A delegation") |
 | `run-metrics` | `run_id` | one row: what the run took, its times, a row per step and the totals of its model calls, tokens and cost (below, "The metrics of a run") |
 | `catalog` | none | one row: the declared routes with their prices, the declared gateways by name with their addresses (`gateways`), the runbooks with their purpose, inputs and the admission of their route entries, and the terms of a delegation (below, "The catalog") |
@@ -450,10 +450,10 @@ journal when the view is asked, by the functions the cap of a wake reads (`wake_
 | Member | When present | What |
 |---|---|---|
 | `wake_booked_micro_usd` | managed, `wake_daily_cap_micro_usd` declared | what the route's wakes booked today: those the gateway took (a `2xx`) and those still out (above) |
-| `wake_on_submit` | the same | `wake_on_submit`: `true` or `false` (the file's `false` or no key at all); with it off no run sends a wake |
-| `wake_cap_micro_usd` | the same | `wake_daily_cap_micro_usd` |
-| `wake_cost_micro_usd` | the same, and the cost declared | `wake_cost_micro_usd` |
-| `wake_last_sent_at` | the same, and a wake of the route was sent | the `at` of the newest sent `runbook.route-wake` of the route, on any day, whatever its answer |
+| `wake_on_submit` | managed, `wake_on_submit` or `wake_daily_cap_micro_usd` declared | `wake_on_submit`: `true` or `false` (the file's `false` or no key at all); with it off no run sends a wake |
+| `wake_cap_micro_usd` | managed, `wake_daily_cap_micro_usd` declared | `wake_daily_cap_micro_usd` |
+| `wake_cost_micro_usd` | managed, `wake_cost_micro_usd` declared, with or without the cap | `wake_cost_micro_usd` |
+| `wake_last_sent_at` | managed, `wake_daily_cap_micro_usd` declared, and a wake of the route was sent | the `at` of the newest sent `runbook.route-wake` of the route, on any day, whatever its answer |
 | `wake_last_answer` | with `wake_last_sent_at` | how that wake was answered, one word per case: `2xx`, `4xx`, `5xx` (the class of the gateway's `status`; `1xx` and `3xx` alike), `spend-ceiling` (the gateway's `code`, whatever the status), `no-answer` (`status` null: no answer within 5 s), `none-yet` (the wake is in flight: its run lives, or its run was closed and the daemon still waits for the answer) or `lost` (never answered: the daemon went away while it was out) |
 | `wake_last_answered_at` | with `wake_last_answer`, except `none-yet` and `lost` | the `at` of that answer: its `runbook.route-wake-answered`, or the line `route.wake-answered` of a run closed before it came |
 | `wake_needed` | the same | true when the wake is on (`wake_on_submit`), the phase of the row is `stopped`, a run that takes the route (or a delegation the daemon classifies, on the classifier route) is `WaitingForRoute`, no wake of the route is out (sent, not answered yet, its run live, also past the wait) and none may be joined (a wake within the route's `start_wait_seconds` that the gateway took or answered `spend-ceiling`, or that is out, failed or not answered while its run lives): a run waits and the daemon sends no wake for it, because the wake would pass the day's cap, was answered `4xx`, or the wake the run joined is past its wait. Otherwise false, also with the wake off |
@@ -536,7 +536,7 @@ key of the parser without a row here.
 | `price_out_micro_usd_per_mtok` | `price_out_micro_usd_per_mtok` | `catalog` (`routes`) |
 | `daily_cap_micro_usd` | `daily_cap_micro_usd` | `routes`, `catalog` (`routes`) |
 | `daily_max_llm_calls` | `daily_max_llm_calls` | `routes`, `catalog` (`routes`) |
-| `wake_on_submit` | `wake_on_submit` (present with `wake_cap_micro_usd`) | `routes`, `catalog` (`routes`) |
+| `wake_on_submit` | `wake_on_submit` (also, as `false`, beside a `wake_cap_micro_usd` when not set) | `routes`, `catalog` (`routes`) |
 | `wake_daily_cap_micro_usd` | `wake_cap_micro_usd` | `routes`, `catalog` (`routes`) |
 | `wake_cost_micro_usd` | `wake_cost_micro_usd` | `routes`, `catalog` (`routes`) |
 | `price_per_hour_micro_usd` | `price_per_hour_micro_usd` | `catalog` (`routes`) |

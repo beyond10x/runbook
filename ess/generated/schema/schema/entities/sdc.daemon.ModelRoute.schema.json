@@ -48,7 +48,7 @@
       "type": "integer"
     },
     "wake_on_submit": {
-      "description": "The route's wake_on_submit of the daemon's file: true when a run that waits on the route sends the gateway a wake, false when the file sets false or leaves it out. Present with wake_cap_micro_usd (a managed route that declares wake_daily_cap_micro_usd; the daemon refuses wake_on_submit = true without a cap and a cost above 0), else absent.",
+      "description": "The route's wake_on_submit of the daemon's file: true when a run that waits on the route sends the gateway a wake, false when the file sets false or leaves it out. Present for a managed route whose file sets it or declares wake_daily_cap_micro_usd (then false when it is not set; the daemon refuses wake_on_submit = true without a cap and a cost above 0), else absent.",
       "type": "boolean"
     },
     "wake_booked_micro_usd": {
@@ -60,7 +60,7 @@
       "type": "integer"
     },
     "wake_cost_micro_usd": {
-      "description": "The route's wake_cost_micro_usd: what one wake books. Present with wake_cap_micro_usd when the file declares it.",
+      "description": "The route's wake_cost_micro_usd: what one wake books. Present for a managed route whose file declares it, with or without wake_daily_cap_micro_usd, else absent.",
       "type": "integer"
     },
     "wake_last_sent_at": {
@@ -152,7 +152,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:6a61ce4922c728c833316c34b02fd16fe5b8e6bf0da89b5b227865046e11252c",
+    "contract_digest": "slice-sha256/2:fe63ae31a52a1db5b5577e593e40737ea2c7f8edc154337ed8fe641806c90f9f",
     "regenerate": "ess generate"
   },
   "$defs": {

@@ -3,8 +3,8 @@
     "suite_version": "ess-conformance/34",
     "system": "sdc",
     "specification_version": "v1",
-    "spec_digest": "710b21de00fe18c4e6cbf1daa21580bac87769a9208fc7e39b1bbb51a08cc0d4",
-    "contract_digest": "0046cdb4e9f7615a3bb07c3d04552b3b051cb6225c27089042366171d7a4060d",
+    "spec_digest": "e65bf98bead95164f06d6447926ccd5c4e715f9882674fd6a1d2b83c03e8ce33",
+    "contract_digest": "8d5e5b6a9dc5643d824a2dae5a0a82f595e6c4029d8c1edad8708a4a6bd76fe7",
     "scenario_initial_state": "empty"
   },
   "scenarios": {

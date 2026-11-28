@@ -96,6 +96,8 @@ pub struct Prices {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Wake {
     pub on_submit: bool,
+    /// Whether the file sets `wake_on_submit` (to true or false): the views answer it then, and only then.
+    pub on_submit_declared: bool,
     pub daily_cap_micro_usd: Option<u64>,
     pub cost_micro_usd: Option<u64>,
     /// The pod's price per hour (`price_per_hour_micro_usd`): the time the pod ran for the route's runs books at it
@@ -321,6 +323,7 @@ fn route_of(name: &str, table: &Map<String, Value>, gateways: &BTreeMap<String, 
     };
     let wake = Wake {
         on_submit,
+        on_submit_declared: table.contains_key("wake_on_submit"),
         daily_cap_micro_usd: whole(table, &at, "wake_daily_cap_micro_usd")?,
         cost_micro_usd: whole(table, &at, "wake_cost_micro_usd")?,
         price_per_hour_micro_usd: whole(table, &at, "price_per_hour_micro_usd")?,

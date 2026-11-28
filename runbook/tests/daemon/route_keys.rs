@@ -216,6 +216,46 @@ fn the_openapi_document_declares_wake_on_submit_the_pod_price_and_the_gateways()
     assert_eq!((g["properties"]["name"]["type"].clone(), g["properties"]["base_url"]["type"].clone()), (json!("string"), json!("string")), "{g}");
 }
 
+/// Each optional key of a managed route set alone (with the price `daily_cap_micro_usd` needs): the member that answers
+/// it is present whatever else the route declares, in `routes` and the catalog, or the catalog alone for a price.
+#[test]
+fn each_optional_route_key_set_alone_is_answered_without_the_others() {
+    // (key as the file writes it, value, member, on the row of routes too)
+    let keys: [(&str, Value, &str, bool); 9] = [
+        ("start_wait_seconds", json!(41), "start_wait_seconds", true),
+        ("price_in_micro_usd_per_mtok", json!(42), "price_in_micro_usd_per_mtok", false),
+        ("price_out_micro_usd_per_mtok", json!(43), "price_out_micro_usd_per_mtok", false),
+        ("daily_cap_micro_usd", json!(44), "daily_cap_micro_usd", true),
+        ("daily_max_llm_calls", json!(45), "daily_max_llm_calls", true),
+        ("wake_on_submit", json!(false), "wake_on_submit", true),
+        ("wake_daily_cap_micro_usd", json!(47), "wake_cap_micro_usd", true),
+        ("wake_cost_micro_usd", json!(48), "wake_cost_micro_usd", true),
+        ("price_per_hour_micro_usd", json!(49), "price_per_hour_micro_usd", false),
+    ];
+    // every optional key of the parser is in the list: a key added there without a case here is red
+    let optional: Vec<&str> = runbook::routes::ROUTE_MEMBERS.iter().copied().filter(|k| !["gateway", "model", "kind"].contains(k)).collect();
+    assert_eq!(keys.iter().map(|k| k.0).collect::<Vec<_>>(), optional, "the optional keys of ROUTE_MEMBERS");
+    let pods = gateway_pods();
+    let mut file = format!("[gateways.pods]\nbase_url = \"{}\"\n\n", pods.base_url);
+    for (n, (key, value, _, _)) in keys.iter().enumerate() {
+        file.push_str(&format!("[routes.k{n}]\ngateway = \"pods\"\nmodel = \"qwen-alias\"\nkind = \"managed\"\n{key} = {}\n", toml_value(value)));
+        if *key == "daily_cap_micro_usd" {
+            file.push_str("price_out_micro_usd_per_mtok = 1\n");
+        }
+        file.push('\n');
+    }
+    let l = live("route-keys-alone", &[], Some(&file));
+    let routes = rows(&l, "/daemon/views/routes");
+    let listed = catalog_row(&l)["routes"].as_array().unwrap().clone();
+    for (n, (key, value, member, on_row)) in keys.iter().enumerate() {
+        let name = format!("k{n}");
+        let (row, entry) = (by_route(&routes, &name), by_route(&listed, &name));
+        assert_eq!(entry.get(*member), Some(value), "catalog {name}: {key} alone is not answered as {member}: {entry}");
+        let want = if *on_row { Some(value) } else { None };
+        assert_eq!(row.get(*member), want, "routes {name}: {key} alone, {member}: {row}");
+    }
+}
+
 /// The values of the query of a view: each parameter the document names, with a value that names nothing.
 fn query_of(view: &str) -> String {
     let path = format!("/daemon/views/{view}");

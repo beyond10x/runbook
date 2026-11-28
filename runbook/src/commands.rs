@@ -1116,9 +1116,9 @@ fn ceiling_refused_at<'a>(st: &'a State, route: &str, day: &str) -> Option<&'a s
 
 /// The figures of the day of the daemon's clock of the route `name` for its row of the view `routes` (story
 /// `the-routes-view-answers-the-days-wake-figures`; `phase`: the phase of the row, the last read of its gateway). For a
-/// managed route that declares `wake_daily_cap_micro_usd`: `wake_on_submit` (the file's, story
-/// `the-routes-row-answers-the-declared-route-keys`), `wake_booked_micro_usd`, `wake_cap_micro_usd`,
-/// `wake_cost_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
+/// managed route: `wake_on_submit` when the file sets it or a wake cap, and `wake_cost_micro_usd` when the file sets it,
+/// whatever the cap (story `the-routes-row-answers-the-declared-route-keys`); for one that declares
+/// `wake_daily_cap_micro_usd`: `wake_booked_micro_usd`, `wake_cap_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
 /// `wake_needed`, `wake_joinable` with `wake_joinable_sent_at` and `wake_joinable_until`, `ceiling_refused_at`, and
 /// `wake_cap_refused_at` with `wake_cap_refused_cap_micro_usd` ([`cap_refused`]); for one that declares
 /// `price_per_hour_micro_usd`: `pod_booked_micro_usd`. Each is absent where it does not apply. The booked figures are
@@ -1132,13 +1132,18 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
     let Some(route) = routes.route(name).filter(|r| r.kind == crate::routes::RouteKind::Managed) else { return m };
     let (now, day) = (st.now_millis(), wake_day(st));
     let (wakes, pod) = day_booked(st, routes, name, &day, now);
-    if let Some(cap) = route.wake.daily_cap_micro_usd {
+    // the file's keys are answered whenever the file sets them, the cap or not; the day's figures only beside the cap
+    if route.wake.on_submit_declared || route.wake.daily_cap_micro_usd.is_some() {
         m.insert("wake_on_submit".into(), json!(route.wake.on_submit));
+    }
+    if let Some(cap) = route.wake.daily_cap_micro_usd {
         m.insert("wake_booked_micro_usd".into(), json!(wakes));
         m.insert("wake_cap_micro_usd".into(), json!(cap));
-        if let Some(cost) = route.wake.cost_micro_usd {
-            m.insert("wake_cost_micro_usd".into(), json!(cost));
-        }
+    }
+    if let Some(cost) = route.wake.cost_micro_usd {
+        m.insert("wake_cost_micro_usd".into(), json!(cost));
+    }
+    if route.wake.daily_cap_micro_usd.is_some() {
         let sent = sent_wakes(st, name);
         if let Some(last) = sent.last() {
             m.insert("wake_last_sent_at".into(), json!(last.at));
