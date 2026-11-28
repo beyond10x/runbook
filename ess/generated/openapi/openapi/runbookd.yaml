@@ -1,5 +1,5 @@
 # generated from sdc v1
-# contract digest slice-sha256/2:fed04d25b5763756eca28c4f053342991f60be0f5b9a78f696d73c8878a246de
+# contract digest slice-sha256/2:b6c04833dc3e35dc2fd969f4d985f3eb6424040c57ecabe34012b6b08d47ea2d
 # do not edit: regenerate with `ess generate`
 openapi: 3.1.0
 info:
@@ -17,7 +17,7 @@ info:
   x-ess-provenance:
     system: sdc
     specification_version: v1
-    contract_digest: slice-sha256/2:fed04d25b5763756eca28c4f053342991f60be0f5b9a78f696d73c8878a246de
+    contract_digest: slice-sha256/2:b6c04833dc3e35dc2fd969f4d985f3eb6424040c57ecabe34012b6b08d47ea2d
   x-ess-reached-by: network
 tags:
 - name: daemon
@@ -2115,7 +2115,7 @@ components:
       type: object
     sdc.daemon.Delegate.context-taken.Response:
       additionalProperties: false
-      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, as a submit''s (SubmitRun). Taken when `context_free == false` holds of the input.'
+      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, as a submit''s (SubmitRun). Taken when `(defined(context_id) and context_free == false)` holds of the input.'
       properties:
         error:
           const: sdc.daemon.ContextTaken
@@ -2270,7 +2270,7 @@ components:
       type: object
     sdc.daemon.Delegate.no-such-context.Response:
       additionalProperties: false
-      description: 'The context id names no upload the daemon holds: nothing was submitted, as a submit''s (SubmitRun); a delegation that repeats an idempotency key already used is not asked about. Taken when `context_known == false` holds of the input.'
+      description: 'The context id names no upload the daemon holds: nothing was submitted, as a submit''s (SubmitRun); a delegation that repeats an idempotency key already used is not asked about. Taken when `(defined(context_id) and context_known == false)` holds of the input.'
       properties:
         error:
           const: sdc.daemon.NoSuchContext
@@ -4287,7 +4287,7 @@ components:
       type: object
     sdc.daemon.SubmitRun.context-taken.Response:
       additionalProperties: false
-      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, and that run is unaffected. Not asked of a submit that repeats an idempotency key already used, as no-such-context. Taken when `context_free == false` holds of the input.'
+      description: 'A live run holds the uploaded context and has not copied it: nothing was submitted, and that run is unaffected. Not asked of a submit that repeats an idempotency key already used, as no-such-context. Taken when `(defined(context_id) and context_free == false)` holds of the input.'
       properties:
         error:
           const: sdc.daemon.ContextTaken
@@ -4402,7 +4402,7 @@ components:
       type: object
     sdc.daemon.SubmitRun.no-such-context.Response:
       additionalProperties: false
-      description: 'The context id names no upload the daemon holds (unknown, expired, or taken by a run that copied it or ended): nothing was submitted. A submit that repeats an idempotency key already used is not asked about (the handler reports the fact true), so a retry of a submit that took an upload answers its first run (already-submitted). Taken when `context_known == false` holds of the input.'
+      description: 'The context id names no upload the daemon holds (unknown, expired, or taken by a run that copied it or ended): nothing was submitted. A submit that repeats an idempotency key already used is not asked about (the handler reports the fact true), so a retry of a submit that took an upload answers its first run (already-submitted). Taken when `(defined(context_id) and context_known == false)` holds of the input.'
       properties:
         error:
           const: sdc.daemon.NoSuchContext
