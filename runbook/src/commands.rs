@@ -1116,8 +1116,9 @@ fn ceiling_refused_at<'a>(st: &'a State, route: &str, day: &str) -> Option<&'a s
 
 /// The figures of the day of the daemon's clock of the route `name` for its row of the view `routes` (story
 /// `the-routes-view-answers-the-days-wake-figures`; `phase`: the phase of the row, the last read of its gateway). For a
-/// managed route that declares `wake_daily_cap_micro_usd`: `wake_booked_micro_usd`, `wake_cap_micro_usd`,
-/// `wake_cost_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
+/// managed route: `wake_on_submit` when the file sets it or a wake cap, and `wake_cost_micro_usd` when the file sets it,
+/// whatever the cap (story `the-routes-row-answers-the-declared-route-keys`); for one that declares
+/// `wake_daily_cap_micro_usd`: `wake_booked_micro_usd`, `wake_cap_micro_usd`, `wake_last_sent_at` with `wake_last_answer` and `wake_last_answered_at` ([`answer_word`]),
 /// `wake_needed`, `wake_joinable` with `wake_joinable_sent_at` and `wake_joinable_until`, `ceiling_refused_at`, and
 /// `wake_cap_refused_at` with `wake_cap_refused_cap_micro_usd` ([`cap_refused`]); for one that declares
 /// `price_per_hour_micro_usd`: `pod_booked_micro_usd`. Each is absent where it does not apply. The booked figures are
@@ -1131,12 +1132,18 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
     let Some(route) = routes.route(name).filter(|r| r.kind == crate::routes::RouteKind::Managed) else { return m };
     let (now, day) = (st.now_millis(), wake_day(st));
     let (wakes, pod) = day_booked(st, routes, name, &day, now);
+    // the file's keys are answered whenever the file sets them, the cap or not; the day's figures only beside the cap
+    if route.wake.on_submit_declared || route.wake.daily_cap_micro_usd.is_some() {
+        m.insert("wake_on_submit".into(), json!(route.wake.on_submit));
+    }
     if let Some(cap) = route.wake.daily_cap_micro_usd {
         m.insert("wake_booked_micro_usd".into(), json!(wakes));
         m.insert("wake_cap_micro_usd".into(), json!(cap));
-        if let Some(cost) = route.wake.cost_micro_usd {
-            m.insert("wake_cost_micro_usd".into(), json!(cost));
-        }
+    }
+    if let Some(cost) = route.wake.cost_micro_usd {
+        m.insert("wake_cost_micro_usd".into(), json!(cost));
+    }
+    if route.wake.daily_cap_micro_usd.is_some() {
         let sent = sent_wakes(st, name);
         if let Some(last) = sent.last() {
             m.insert("wake_last_sent_at".into(), json!(last.at));
@@ -2698,10 +2705,13 @@ impl Daemon {
 
     /// The view `Catalog` (wire name `catalog`, `docs/model-routes.md` section 10): one row with what a delegation may name.
     /// `routes`: the rows of the view `routes` (the gateways read at most once every [`crate::routes::READ_EVERY_MILLIS`])
-    /// with the prices of the daemon's file; the wait is the row's own (`start_wait_seconds`). `runbooks`: the rows of the view `runbooks` with what the runtime
+    /// with the prices of the daemon's file (per million tokens, and a managed route's `price_per_hour_micro_usd`); the wait is the
+    /// row's own (`start_wait_seconds`), and so is `wake_on_submit`. `gateways`: each declared gateway in order of name, `name`
+    /// and `base_url` as the file declares it, also one no route names. `runbooks`: the rows of the view `runbooks` with what the runtime
     /// says of each (`Runtime::runbook_facts`) and the admission of its route entries (`crate::admission`) against those
     /// routes and the default route. `delegation`: the members of `Delegate` as the OpenAPI document gives them, the paths,
-    /// the default and classifier routes, the level and the most bytes of a request. No address, token or path.
+    /// the default and classifier routes, the level and the most bytes of a request. The addresses of the gateways are in
+    /// `gateways`, by name, and nowhere else; no token, token file or path of one, and no path of the host.
     pub fn catalog(&self) -> Vec<Value> {
         use crate::admission::{admit, parse, Facts};
         let table = self.inner.routes.table().clone();
@@ -2714,7 +2724,11 @@ impl Daemon {
                 if let (Some(route), Some(m)) = (declared, row.as_object_mut()) {
                     // the prices go after what the gateway said, before the row's `start_wait_seconds` and figures
                     let mut at = m.keys().take_while(|k| READ_MEMBERS.contains(&k.as_str())).count();
-                    let prices = [("price_in_micro_usd_per_mtok", route.prices.in_micro_usd_per_mtok), ("price_out_micro_usd_per_mtok", route.prices.out_micro_usd_per_mtok)];
+                    let prices = [
+                        ("price_in_micro_usd_per_mtok", route.prices.in_micro_usd_per_mtok),
+                        ("price_out_micro_usd_per_mtok", route.prices.out_micro_usd_per_mtok),
+                        ("price_per_hour_micro_usd", route.wake.price_per_hour_micro_usd),
+                    ];
                     for (key, value) in prices {
                         if let Some(n) = value {
                             m.shift_insert(at, key.into(), json!(n));
@@ -2807,7 +2821,9 @@ impl Daemon {
             delegation.insert("confinement".into(), json!(level));
         }
         delegation.insert("request_limit".into(), json!(MAX_INTAKE_BYTES));
-        vec![json!({"routes": routes, "runbooks": runbooks, "delegation": delegation})]
+        // a gateway by name and address, never its token or token file (`Gateway` holds them apart)
+        let gateways: Vec<Value> = table.gateways().map(|g| json!({"name": g.name(), "base_url": g.base_url()})).collect();
+        vec![json!({"routes": routes, "gateways": gateways, "runbooks": runbooks, "delegation": delegation})]
     }
 
     /// The view `Runbooks` (wire name `runbooks`): the runtime's own runbooks and the entries of

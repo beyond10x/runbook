@@ -41,8 +41,8 @@ const WAIT_SLACK: Duration = Duration::from_millis(250);
 /// The most bytes of a gateway's token (`sdc_tools::gateway::TOKEN_LIMIT`).
 const TOKEN_LIMIT: usize = sdc_tools::gateway::TOKEN_LIMIT;
 
-const GATEWAY_MEMBERS: [&str; 2] = ["base_url", "token_file"];
-const ROUTE_MEMBERS: [&str; 12] = ["gateway", "model", "kind", "start_wait_seconds", "price_in_micro_usd_per_mtok", "price_out_micro_usd_per_mtok", "daily_cap_micro_usd", "daily_max_llm_calls", "wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
+pub const GATEWAY_MEMBERS: [&str; 2] = ["base_url", "token_file"];
+pub const ROUTE_MEMBERS: [&str; 12] = ["gateway", "model", "kind", "start_wait_seconds", "price_in_micro_usd_per_mtok", "price_out_micro_usd_per_mtok", "daily_cap_micro_usd", "daily_max_llm_calls", "wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
 /// The keys of a managed route only: its wake and its pod's price, both booked against its daily cap.
 const WAKE_MEMBERS: [&str; 4] = ["wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
 const POLICY_MEMBERS: [&str; 2] = ["default", "classifier"];
@@ -96,6 +96,8 @@ pub struct Prices {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Wake {
     pub on_submit: bool,
+    /// Whether the file sets `wake_on_submit` (to true or false): the views answer it then, and only then.
+    pub on_submit_declared: bool,
     pub daily_cap_micro_usd: Option<u64>,
     pub cost_micro_usd: Option<u64>,
     /// The pod's price per hour (`price_per_hour_micro_usd`): the time the pod ran for the route's runs books at it
@@ -321,6 +323,7 @@ fn route_of(name: &str, table: &Map<String, Value>, gateways: &BTreeMap<String, 
     };
     let wake = Wake {
         on_submit,
+        on_submit_declared: table.contains_key("wake_on_submit"),
         daily_cap_micro_usd: whole(table, &at, "wake_daily_cap_micro_usd")?,
         cost_micro_usd: whole(table, &at, "wake_cost_micro_usd")?,
         price_per_hour_micro_usd: whole(table, &at, "price_per_hour_micro_usd")?,
@@ -546,6 +549,11 @@ impl RouteTable {
 
     pub fn gateway(&self, name: &str) -> Option<&Gateway> {
         self.gateways.get(name)
+    }
+
+    /// The declared gateways, in order of name, also one no route names.
+    pub fn gateways(&self) -> impl Iterator<Item = &Gateway> {
+        self.gateways.values()
     }
 
     /// `route_policy.default`: the route of a run that names none.
