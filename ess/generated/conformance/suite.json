@@ -3,8 +3,8 @@
     "suite_version": "ess-conformance/52",
     "system": "sdc",
     "specification_version": "v1",
-    "spec_digest": "e65bf98bead95164f06d6447926ccd5c4e715f9882674fd6a1d2b83c03e8ce33",
-    "contract_digest": "8d5e5b6a9dc5643d824a2dae5a0a82f595e6c4029d8c1edad8708a4a6bd76fe7",
+    "spec_digest": "52590889ae7f7306e2a9a158041a28bace33a1544c2c20fb0d6f5a3d909cfb01",
+    "contract_digest": "618cc6f70d67c5a1718c687ac15ae4d796e499e06b0026ff50a2ccee4d32729c",
     "scenario_initial_state": "empty"
   },
   "events": [
@@ -17612,6 +17612,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -18106,6 +18114,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -18780,6 +18796,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -19711,6 +19735,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -20181,6 +20213,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -23120,6 +23160,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -23801,6 +23849,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -24214,6 +24270,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -24907,6 +24971,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -26115,6 +26187,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -26805,6 +26885,14 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.RoleRoutes"
         },
         {
@@ -27212,6 +27300,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",
@@ -28358,6 +28454,14 @@
         {
           "kind": "type",
           "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodDay"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.PodTime"
         },
         {
           "kind": "type",

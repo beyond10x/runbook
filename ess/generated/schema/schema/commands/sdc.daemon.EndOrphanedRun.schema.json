@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sdc.invalid/commands/sdc.daemon.EndOrphanedRun.schema.json",
   "title": "End a run whose runtime is gone input",
-  "description": "At start the daemon asks the runtime about each run the record holds as Running or WaitingOnDecision; for a run the runtime no longer holds it issues this command. The run is Ended with the outcome `orphaned`, the cause. In the same step every Open decision request of the run moves to Withdrawn, as in CancelRun (the outcome's `affects` entry): no WithdrawDecision follows. The daemon also writes the run event `runbook.run-orphaned` (record: run_id, the state the run held, the reason) just before the run is Ended; the language cannot write a RunEvent from this command (see CancelRun), so the event is stated here. Issued by the daemon itself (actor DaemonProcess): it has no route in the HTTP contract.",
+  "description": "At start the daemon asks the runtime about each run the record holds as Running or WaitingOnDecision; for a run the runtime no longer holds it issues this command. The run is Ended with the outcome `orphaned`, the cause. In the same step every Open decision request of the run moves to Withdrawn, as in CancelRun (the outcome's `affects` entry): no WithdrawDecision follows. The daemon also writes the run event `runbook.run-orphaned` (record: run_id, the state the run held, the reason) just before the run is Ended; the language cannot write a RunEvent from this command (see CancelRun), so the event is stated here. For a run on a managed route with a price_per_hour_micro_usd it then writes `runbook.route-pod-time` (see EventKind) up to that instant: the time while no daemon read the pod counts. Issued by the daemon itself (actor DaemonProcess): it has no route in the HTTP contract.",
   "x-ess-name": "sdc.daemon.EndOrphanedRun",
   "x-ess-kind": "command-input",
   "type": "object",
@@ -23,7 +23,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:828a75041bb8aacd1e7a60ae459701dd9781c92f8564a61e3b6d85f25253cd5b",
+    "contract_digest": "slice-sha256/2:7abe68d37d060842f52bb830bb80212e9c4d6095acbc94e2a898b0a1ce617fea",
     "regenerate": "ess generate"
   },
   "$defs": {
