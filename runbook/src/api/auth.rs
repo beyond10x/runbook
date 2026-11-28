@@ -13,7 +13,9 @@
 //!    values, so the length of the token is not leaked either) and never logged. `POST /ui/login`
 //!    is the one request that carries its token in its body; the handler checks it there.
 //! 4. Content type: `POST /daemon/commands/<name>` and `POST /mcp` take `application/json` only,
-//!    else 415 (a page cannot send that without a preflight the daemon does not answer).
+//!    else 415 (a page cannot send that without a preflight the daemon does not answer). The one
+//!    exception is `POST /daemon/commands/upload-context`, which takes `application/x-tar` only, else
+//!    415 (no form of a page sends that type either).
 //!
 //! A `POST` to a path of the relay of a run's model calls, `/daemon/relay/<run>/v1/<wire>` exactly
 //! (`crate::relay::is_relay_path`), on a loopback listener passes 1 and 2, and not 3 and 4: its caller is a process of a run,
@@ -162,7 +164,18 @@ fn is_json(headers: &HeaderMap) -> bool {
 
 fn takes_json(request: &Request) -> bool {
     let path = request.uri().path();
-    *request.method() == Method::POST && (path == crate::mcp::PATH || path.starts_with("/daemon/commands/"))
+    *request.method() == Method::POST && !takes_tar(request) && (path == crate::mcp::PATH || path.starts_with("/daemon/commands/"))
+}
+
+/// The upload of a context (`crate::context_upload`) takes its archive as `application/x-tar` and nothing else.
+fn takes_tar(request: &Request) -> bool {
+    *request.method() == Method::POST && request.uri().path() == crate::context_upload::PATH
+}
+
+fn is_tar(headers: &HeaderMap) -> bool {
+    let mut kinds = headers.get_all(header::CONTENT_TYPE).iter();
+    let one = kinds.next().and_then(|v| v.to_str().ok());
+    kinds.next().is_none() && one.is_some_and(|v| v.split(';').next().is_some_and(|m| m.trim().eq_ignore_ascii_case(crate::context_upload::MEDIA_TYPE)))
 }
 
 fn cookie_of(headers: &HeaderMap) -> Option<&str> {
@@ -199,6 +212,9 @@ pub async fn guard(State(auth): State<Arc<Auth>>, request: Request, next: Next) 
     }
     if takes_json(&request) && !is_json(request.headers()) {
         return refusal(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported media type", "a command is sent with Content-Type: application/json");
+    }
+    if takes_tar(&request) && !is_tar(request.headers()) {
+        return refusal(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported media type", "an upload is sent with Content-Type: application/x-tar");
     }
     next.run(request).await
 }

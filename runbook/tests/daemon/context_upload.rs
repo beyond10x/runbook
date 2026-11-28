@@ -411,13 +411,8 @@ fn the_stored_tree_is_0700_and_0600_with_the_owners_execute_bit_and_no_set_id_or
         seen.insert(rel, mode);
     }
     for (rel, mode) in &seen {
-        let want = if rel.ends_with('/') {
-            0o700
-        } else if rel.ends_with("run.sh") || rel.ends_with("setuid") {
-            0o700
-        } else {
-            0o600
-        };
+        // a directory, and a file the archive made executable (set-id bits dropped): the owner's bits alone
+        let want = if rel.ends_with('/') || rel.ends_with("run.sh") || rel.ends_with("setuid") { 0o700 } else { 0o600 };
         assert_eq!(*mode, want, "{rel}: {mode:o}; every mode: {seen:?}");
     }
     assert!(seen.keys().any(|k| k.ends_with("d/run.sh")) && seen.keys().any(|k| k.ends_with("implicit/deep/")), "{seen:?}");

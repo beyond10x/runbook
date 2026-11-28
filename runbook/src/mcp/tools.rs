@@ -159,7 +159,7 @@ const TOOLS: [Tool; 15] = [
 
 /// The members of the input of `delegate` the handler fills, and the two the MCP server fills (`caller`, `caller_label`):
 /// none of them is an argument of the tool.
-pub const DELEGATE_FILLED: [&str; 15] = ["run_id", "runbook_id", "confinement", "route", "model_route_alias", "model_route_source", "path", "route_declared", "runbook_known", "context_inside_roots", "repository_allowed", "daemon_id", "at", "caller", "caller_label"];
+pub const DELEGATE_FILLED: [&str; 17] = ["run_id", "runbook_id", "confinement", "route", "model_route_alias", "model_route_source", "path", "route_declared", "runbook_known", "context_inside_roots", "context_known", "context_free", "repository_allowed", "daemon_id", "at", "caller", "caller_label"];
 /// How long `delegate` waits for the run's end when the call names no `wait_seconds`, and the most it names.
 pub const DEFAULT_WAIT_SECONDS: u64 = 600;
 pub const MAX_WAIT_SECONDS: u64 = 3600;
@@ -169,7 +169,7 @@ pub const RESULT_CHARS: usize = 40_000;
 const POLL: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// The members of a command's input the HTTP handler fills; a client never sends them.
-pub const SUBMIT_FILLED: [&str; 9] = ["run_id", "runbook_known", "context_inside_roots", "daemon_id", "at", "confinement_source", "model_route_alias", "model_route_source", "route_refused"];
+pub const SUBMIT_FILLED: [&str; 11] = ["run_id", "runbook_known", "context_inside_roots", "context_known", "context_free", "daemon_id", "at", "confinement_source", "model_route_alias", "model_route_source", "route_refused"];
 
 /// The members of the input of `answer-decision` the handler fills: the instant, the daemon's own
 /// principal and whether the request takes the answer (`answer_offered`), which no tool argument sets.

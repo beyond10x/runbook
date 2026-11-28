@@ -51,8 +51,8 @@ Every command is a `POST` to `/daemon/commands/<name>` with a JSON body.
 |---|---|
 | `open-session` | `SessionExists` |
 | `close-session` | `NoSuchSession`, `SessionStateConflict` (already Closed) |
-| `submit-run` | `IntakeTooLarge` (over 1,048,576 bytes), `NoSuchRunbook`, `ContextOutsideRoots`, `RouteRefused` (422 `route-refused`: below, "The route of a run"), `NoSuchDaemon`, `NoSuchSession`, `BelowConfinementFloor`, `SessionClosedToRuns` |
-| `delegate` | `IntakeTooLarge`, `RouteRefused` (422 `route-refused`, as `submit-run`'s: below, "A delegation"), `NoSuchRunbook`, `ContextOutsideRoots`, `RepositoryRefused` (422 `repository-refused`: below, "A delegation that changes a repository"), `NoSuchDaemon`, `NoSuchSession`, `SessionClosedToRuns`; and `503` `route-unavailable` outside the language (below) |
+| `submit-run` | `IntakeTooLarge` (over 1,048,576 bytes), `NoSuchRunbook`, `ContextOutsideRoots`, `NoSuchContext`, `ContextTaken` (below, "An uploaded context"), `RouteRefused` (422 `route-refused`: below, "The route of a run"), `NoSuchDaemon`, `NoSuchSession`, `BelowConfinementFloor`, `SessionClosedToRuns` |
+| `delegate` | `IntakeTooLarge`, `RouteRefused` (422 `route-refused`, as `submit-run`'s: below, "A delegation"), `NoSuchRunbook`, `ContextOutsideRoots`, `NoSuchContext`, `ContextTaken`, `RepositoryRefused` (422 `repository-refused`: below, "A delegation that changes a repository"), `NoSuchDaemon`, `NoSuchSession`, `SessionClosedToRuns`; and `503` `route-unavailable` outside the language (below) |
 | `cancel-run` | `NoSuchRun`, `RunAlreadyEnded` |
 | `answer-decision` | `NoSuchDecisionRequest`, `DecisionNotOfRun`, `DecisionWithdrawn`, `DecisionAlreadyAnswered`, `NoSuchRun`, `RunNotWaiting`, `UnknownOption` (422: a request read from its case, an answer that names none of its options) |
 
@@ -546,6 +546,49 @@ while it is copied fails the start the same way, and what was written is removed
 `runbook.context-copied`: `exclude` (the list it applied: `.git`, the daemon's entries, then the run's own),
 `entries` and `bytes` (what it copied) and `skipped` (how many entries it left out, counted, never listed). The
 run's `runbook.submitted` names `workspace_exclude` when the submit or delegation named one.
+
+### An uploaded context
+
+A client that has no directory on the daemon's host sends its context as a plain tar archive (`git archive` of a
+commit is one) and names the id it gets in `context_id` of `submit-run` or `delegate` (`runbook/src/context_upload.rs`).
+
+`POST /daemon/commands/upload-context`, with `Content-Type: application/x-tar` (else `415`) and the bearer token as
+every route, answers `201` with `{"context_id": "<id>"}`, a UUID. The route is not a command of the specification
+(its body is the archive, not JSON) and is not in the generated OpenAPI document; MCP has no tool for it, and the tools
+`submit_run` and `delegate` take `context_id`. The body is read under the route's own limit, `context_upload_limit_bytes`
+of `runbook.toml` (default 64 MiB), and refused `413` above it, on the declared length before any of it is read. The
+other commands keep their 6 MiB + 64 KiB. This repository's `git archive` of one commit is 36,239,360 bytes
+(2026-11-28), 5.7 times the commands' limit; 64 MiB takes it and stays below `copy_max_bytes` (256 MiB).
+
+Every header is read and every entry checked before anything is written; a refusal is `400` with
+`{"refused": <code>, "message": ...}` and writes nothing:
+
+| Code | When | Members beside the message |
+|---|---|---|
+| `context-not-tar` | The first 512 bytes are no tar header: an empty body, a gzip body, no `ustar` magic, a checksum that does not hold. | |
+| `context-archive-unreadable` | A later header fails, data are cut short, or bytes follow the end of the archive. | |
+| `context-entry-refused` | An absolute path; a `..`, empty or NUL part; a path over 4,096 bytes or a name over 255; a symbolic link whose target is absolute, goes above the root from the link's place, or goes up from another link of the archive; a hard link whose target is absolute, outside the tree or no earlier regular file of the archive; a path through an earlier link or file; a device, a fifo, a sparse entry or any other type than a file, a directory or a link; a path twice. | `entry` (the path as shown), `kind` |
+| `context-upload-over-bound` | More entries than `[delegation] copy_max_entries` or more bytes than `copy_max_bytes`, counted as the copy counts them, so an accepted upload is not refused at the copy for its size. | `key`, `bound` |
+
+The daemon keeps an upload under its state directory, `contexts/<id>/`, written into a directory of its own and
+renamed there once every entry is written: directories `0700`, files `0600` plus the owner's execute bit where the
+archive gave one, never a set-id or sticky bit. Each entry is written through the directory that holds it, opened one
+name at a time without following a link.
+
+A submit or a delegation names an upload with `context_id`, beside no `context_path` (a delegation's `workspace`):
+both is refused `400` `context-given-twice` before anything is written. After `context-outside-roots` come:
+
+- `no-such-context` (422, `NoSuchContext`): the id names no upload of the daemon, the upload expired, or a run took it
+  and copied it or ended;
+- `context-taken` (422, `ContextTaken`): a live run took the upload and has not copied it yet.
+
+An upload is taken by one run. The run copies it into its workspace as it copies a `context_path` (above), and the
+daemon removes the upload after the copy, whether the copy was made or failed. A run cancelled or ended before its
+copy leaves no upload behind. An upload no run took is removed one hour after it was made, by the daemon's clock. The
+sweep runs at each upload and at each start (after the runs the start ended); at a start it also removes what an
+upload or a removal left when the daemon stopped. An upload a live run took is kept across a restart until its copy.
+A submit that repeats an `idempotency_key` is not asked about its `context_id`: it answers `already-submitted`. The
+`runs` views and the `run` view name a run's `context_id`.
 
 ### A delegation
 
@@ -1048,7 +1091,8 @@ the daemon listens on loopback only: a listen address that is not loopback and n
 before anything is bound or written.
 
 Limits. A body over 6 MiB + 64 KiB is refused `413` before it is read whole (the intake is at most
-1,048,576 bytes; JSON writes a control character as six). Answers outside the specification have the
+1,048,576 bytes; JSON writes a control character as six); the upload of a context has its own limit,
+`context_upload_limit_bytes` (see "An uploaded context"). Answers outside the specification have the
 body `{"refused": <what>, "message": <why>}`: `400` for a body or query the daemon cannot read, `401`,
 `403` and `415` (see "Requests from a browser"), `404` for an unknown route, `405` for the wrong
 method, `413`, and `503` for a submit while the daemon drains (see "Stopping the daemon"; the body
@@ -1286,6 +1330,7 @@ State directory:
 | `journal.jsonl` | Every change of state as one JSON line, appended and flushed; replayed at start. It is the truth; a run killed mid-way is read back in its last state. A drain adds two lines of its own: `daemon.draining` (the ids of the live runs) and `daemon.drained` (see "Stopping the daemon"). A wake answered after its run was closed adds `route.wake-answered` (see "The wake of a managed route"). |
 | `runs/<run_id>/` | The run's own record, written by the runtime. |
 | `workspaces/<run_id>/` | The run's workspace; a `context_path` (a delegation's `workspace`) is copied here without `.git`, the exclude list and symbolic links, within the bounds of the copy (above, "The copy of a context"). |
+| `contexts/<id>/` | An uploaded context: `tree/` (its files) and `made` (the instant of the daemon's clock it was made at). Removed after the copy of the run that took it, or one hour after it was made (above, "An uploaded context"). |
 
 After a restart a run that was `Submitted`, or `WaitingForRoute`, and never started becomes `FailedToStart` (event
 `runbook.start-failed`); a run that was `WaitingOnKey` keeps its place in the queue of its key (above, "Runs of one
