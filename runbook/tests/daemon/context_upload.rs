@@ -214,6 +214,11 @@ impl Rig {
         }
     }
 
+    /// The address of the rig's HTTP server (a rig with http).
+    pub fn addr(&self) -> SocketAddr {
+        self.addr.expect("a rig with http")
+    }
+
     pub fn d(&self) -> &Daemon {
         self.d.as_ref().unwrap()
     }
