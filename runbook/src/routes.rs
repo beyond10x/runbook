@@ -41,8 +41,8 @@ const WAIT_SLACK: Duration = Duration::from_millis(250);
 /// The most bytes of a gateway's token (`sdc_tools::gateway::TOKEN_LIMIT`).
 const TOKEN_LIMIT: usize = sdc_tools::gateway::TOKEN_LIMIT;
 
-const GATEWAY_MEMBERS: [&str; 2] = ["base_url", "token_file"];
-const ROUTE_MEMBERS: [&str; 12] = ["gateway", "model", "kind", "start_wait_seconds", "price_in_micro_usd_per_mtok", "price_out_micro_usd_per_mtok", "daily_cap_micro_usd", "daily_max_llm_calls", "wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
+pub const GATEWAY_MEMBERS: [&str; 2] = ["base_url", "token_file"];
+pub const ROUTE_MEMBERS: [&str; 12] = ["gateway", "model", "kind", "start_wait_seconds", "price_in_micro_usd_per_mtok", "price_out_micro_usd_per_mtok", "daily_cap_micro_usd", "daily_max_llm_calls", "wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
 /// The keys of a managed route only: its wake and its pod's price, both booked against its daily cap.
 const WAKE_MEMBERS: [&str; 4] = ["wake_on_submit", "wake_daily_cap_micro_usd", "wake_cost_micro_usd", "price_per_hour_micro_usd"];
 const POLICY_MEMBERS: [&str; 2] = ["default", "classifier"];
