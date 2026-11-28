@@ -1086,8 +1086,8 @@ commands:
       - {name: route_refused, type: Optional<String>, summary: "Why the handler refuses the run's route, when it does: a fact it reads from the daemon's file, which the language cannot read. Absent when the route is admitted or the run takes none. A client never sends it."}
       - {name: runbook_known, type: Boolean}
       - {name: context_inside_roots, type: Boolean}
-      - {name: context_known, type: Optional<Boolean>, summary: "The handler's fact: true when the submit names no context_id, or names an upload the daemon holds that is younger than one hour of its clock or held by a live run (ContextId). A client never sends it."}
-      - {name: context_free, type: Optional<Boolean>, summary: "The handler's fact: true when the submit names no context_id, or no live run holds the upload it names. A client never sends it."}
+      - {name: context_known, type: Optional<Boolean>, summary: "The handler's fact: true when the submit names no context_id, or names an upload the daemon holds that is younger than one hour of its clock or held by a live run (ContextId). A client never sends it. Absent, its guard is false (a scenario without it never takes no-such-context)."}
+      - {name: context_free, type: Optional<Boolean>, summary: "The handler's fact: true when the submit names no context_id, or no live run holds the upload it names. A client never sends it. Absent, its guard is false, as context_known's."}
       - {name: daemon_id, type: sdc.daemon.DaemonId}
       - {name: at, type: Timestamp}
     outcomes:
@@ -1104,11 +1104,11 @@ commands:
         error: sdc.daemon.ContextOutsideRoots
         summary: "The context path lies under no context root of the daemon: nothing was submitted."
       - name: no-such-context
-        when: {all: [defined(context_id), context_known == false]}
+        when: {all: [defined(context_known), context_known == false]}
         error: sdc.daemon.NoSuchContext
         summary: "The context id names no upload the daemon holds (unknown, expired, or taken by a run that copied it or ended): nothing was submitted. A submit that repeats an idempotency key already used is not asked about (the handler reports the fact true), so a retry of a submit that took an upload answers its first run (already-submitted)."
       - name: context-taken
-        when: {all: [defined(context_id), context_free == false]}
+        when: {all: [defined(context_free), context_free == false]}
         error: sdc.daemon.ContextTaken
         summary: "A live run holds the uploaded context and has not copied it: nothing was submitted, and that run is unaffected. Not asked of a submit that repeats an idempotency key already used, as no-such-context."
       - name: route-refused
@@ -1228,11 +1228,11 @@ commands:
         error: sdc.daemon.ContextOutsideRoots
         summary: "The workspace lies under no context root of the daemon: nothing was submitted."
       - name: no-such-context
-        when: {all: [defined(context_id), context_known == false]}
+        when: {all: [defined(context_known), context_known == false]}
         error: sdc.daemon.NoSuchContext
         summary: "The context id names no upload the daemon holds: nothing was submitted, as a submit's (SubmitRun); a delegation that repeats an idempotency key already used is not asked about."
       - name: context-taken
-        when: {all: [defined(context_id), context_free == false]}
+        when: {all: [defined(context_free), context_free == false]}
         error: sdc.daemon.ContextTaken
         summary: "A live run holds the uploaded context and has not copied it: nothing was submitted, as a submit's (SubmitRun)."
       - name: repository-refused

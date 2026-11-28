@@ -89,11 +89,11 @@
       "type": "boolean"
     },
     "context_known": {
-      "description": "The handler's fact: true when the submit names no context_id, or names an upload the daemon holds that is younger than one hour of its clock or held by a live run (ContextId). A client never sends it.",
+      "description": "The handler's fact: true when the submit names no context_id, or names an upload the daemon holds that is younger than one hour of its clock or held by a live run (ContextId). A client never sends it. Absent, its guard is false (a scenario without it never takes no-such-context).",
       "type": "boolean"
     },
     "context_free": {
-      "description": "The handler's fact: true when the submit names no context_id, or no live run holds the upload it names. A client never sends it.",
+      "description": "The handler's fact: true when the submit names no context_id, or no live run holds the upload it names. A client never sends it. Absent, its guard is false, as context_known's.",
       "type": "boolean"
     },
     "daemon_id": {
@@ -118,7 +118,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:dd66596d99901aaec6c287ff208d3cb0d484fe3b4d96ad31bc1a251b402ebcc4",
+    "contract_digest": "slice-sha256/2:cf96dcb90569aaa83042c484797425026204f1756e84b5836bfab3f733d6936d",
     "regenerate": "ess generate"
   },
   "$defs": {
