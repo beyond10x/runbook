@@ -755,6 +755,7 @@ fn a_run_that_was_only_submitted_when_the_daemon_stopped_is_failed_to_start() {
             runbook_version: None,
             intake: "x".into(),
             context_path: None,
+            context_id: None,
             settings: BTreeMap::new(),
             confinement: Confinement::Linux,
             confinement_source: None,
@@ -837,6 +838,16 @@ fn the_outcome_table_lists_every_command_in_the_order_of_the_domain_file() {
 
 const CLIENT_COMMANDS: [&str; 6] = ["open-session", "close-session", "submit-run", "delegate", "cancel-run", "answer-decision"];
 
+/// An uploaded context that a live run holds and has not copied: the run waits on its serial key behind a sleeping run.
+fn held_upload(fx: &Fx) -> String {
+    let id = fx.d().upload_context(&super::context_upload::Tar::new().file("a", b"a").end()).unwrap();
+    let first = fx.submit_with(SubmitRun { runbook_id: "hold".into(), intake: "x".into(), serial_key: Some("held".into()), ..SubmitRun::default() });
+    fx.wait_state(&first, "Running");
+    let second = fx.submit_with(SubmitRun { runbook_id: "quick".into(), intake: "x".into(), serial_key: Some("held".into()), context_id: Some(id.clone()), ..SubmitRun::default() });
+    fx.wait_state(&second, "WaitingOnKey");
+    id
+}
+
 /// A way to make each refusal of a client command happen through the command layer.
 fn trigger(fx: &Fx, command: &str, outcome: &str) -> Option<Outcome> {
     let d = fx.d();
@@ -871,6 +882,11 @@ fn trigger(fx: &Fx, command: &str, outcome: &str) -> Option<Outcome> {
         ("submit-run", "intake-too-large") => submit(&|s| s.intake = "a".repeat(MAX_INTAKE_BYTES + 1)),
         ("submit-run", "no-runbook") => submit(&|s| s.runbook_id = "nothing".into()),
         ("submit-run", "context-outside-roots") => submit(&|s| s.context_path = Some(fx.dir.to_string_lossy().into_owned())),
+        ("submit-run", "no-such-context") => submit(&|s| s.context_id = Some(super::context_upload::UNKNOWN.into())),
+        ("submit-run", "context-taken") => {
+            let id = held_upload(fx);
+            submit(&|s| s.context_id = Some(id.clone()))
+        }
         ("submit-run", "route-refused") => submit(&|s| s.model_route = Some("no-such-route".into())),
         ("submit-run", "no-daemon") => d.submit_run_for("another-daemon", SubmitRun { runbook_id: "quick".into(), intake: "x".into(), ..SubmitRun::default() }).unwrap(),
         ("submit-run", "below-floor") => submit(&|s| s.confinement = Some(Confinement::Local)),
@@ -884,6 +900,11 @@ fn trigger(fx: &Fx, command: &str, outcome: &str) -> Option<Outcome> {
         ("delegate", "route-refused") => delegate(&|i| i.model_route = Some("undeclared".into())),
         ("delegate", "no-runbook") => delegate(&|i| i.protocol = Some("nothing".into())),
         ("delegate", "context-outside-roots") => delegate(&|i| i.workspace = Some(fx.dir.to_string_lossy().into_owned())),
+        ("delegate", "no-such-context") => delegate(&|i| i.context_id = Some(super::context_upload::UNKNOWN.into())),
+        ("delegate", "context-taken") => {
+            let id = held_upload(fx);
+            delegate(&|i| i.context_id = Some(id.clone()))
+        }
         ("delegate", "repository-refused") => delegate(&|i| i.repository = Some("not-listed".into())),
         ("delegate", "no-daemon") => d.delegate_for("another-daemon", delegation()).unwrap(),
         ("delegate", "no-session") => delegate(&|i| i.session_id = Some("none".into())),
@@ -988,6 +1009,7 @@ fn journal_run(id: &str) -> Run {
         runbook_version: None,
         intake: "x".into(),
         context_path: None,
+        context_id: None,
         settings: BTreeMap::new(),
         confinement: Confinement::Linux,
         confinement_source: None,

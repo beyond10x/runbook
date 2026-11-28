@@ -100,6 +100,9 @@ pub struct Policy {
     /// `[delegation] copy_exclude`, `copy_max_entries` and `copy_max_bytes` of the daemon's `runbook.toml`: what the copy of
     /// a run's context leaves out and its bounds (`crate::context_copy`).
     pub copy: crate::context_copy::CopyRules,
+    /// `context_upload_limit_bytes` of the daemon's `runbook.toml`: the most bytes of the body of an upload
+    /// (`crate::context_upload`); none: [`crate::context_upload::DEFAULT_LIMIT_BYTES`].
+    pub context_upload_limit_bytes: Option<u64>,
 }
 
 /// The configured kinds as a sentence part.
@@ -503,6 +506,9 @@ pub struct SubmitRun {
     pub intake: String,
     #[serde(default)]
     pub context_path: Option<String>,
+    /// An uploaded context (`crate::context_upload`), in place of `context_path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     #[serde(default, deserialize_with = "settings_of_strings")]
     pub settings: BTreeMap<String, String>,
     /// Absent: the daemon's default level; a daemon with none refuses the submit by name.
@@ -777,6 +783,9 @@ pub struct Delegate {
     /// A directory under a context root, copied into the run's workspace.
     #[serde(default)]
     pub workspace: Option<String>,
+    /// An uploaded context (`crate::context_upload`), in place of `workspace`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     /// Names or relative paths the copy of the workspace leaves out besides the daemon's (`crate::context_copy`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workspace_exclude: Vec<String>,
@@ -1488,6 +1497,11 @@ impl Daemon {
         &self.inner.cfg
     }
 
+    /// Keeps an uploaded context (`crate::context_upload`) and answers its id.
+    pub fn upload_context(&self, _body: &[u8]) -> Result<String, crate::context_upload::Refusal> {
+        Err(crate::context_upload::Refusal::Failed("not built yet".to_owned()))
+    }
+
     /// Read the state under its lock (the event streams, `api::sse`); `f` must not wait.
     pub fn read<R>(&self, f: impl FnOnce(&State) -> R) -> R {
         f(&self.st())
@@ -1798,6 +1812,7 @@ impl Daemon {
             runbook_version: a.runbook_version.clone(),
             intake: a.intake.clone(),
             context_path: a.context_path,
+            context_id: None,
             settings: a.settings.clone(),
             confinement: a.confinement,
             confinement_source: Some(a.source),

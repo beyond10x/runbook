@@ -105,6 +105,10 @@ pub struct Run {
     pub runbook_version: Option<String>,
     pub intake: String,
     pub context_path: Option<String>,
+    /// The uploaded context the run took (`crate::context_upload`), in place of a `context_path`; none for any other run,
+    /// and in a journal line of a run submitted before the daemon kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     pub settings: BTreeMap<String, String>,
     pub confinement: Confinement,
     /// Where the level came from; a journal line of a run submitted before the daemon kept it has none.

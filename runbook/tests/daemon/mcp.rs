@@ -966,7 +966,8 @@ fn input_schemas_are_derived_from_the_openapi_document() {
     let mut want = keys(&input("SubmitRun")["properties"]);
     want.retain(|k| !mcp::tools::SUBMIT_FILLED.contains(&k.as_str()));
     assert_eq!(keys(&submit["inputSchema"]["properties"]), want);
-    for k in ["run_id", "daemon_id", "runbook_known", "context_inside_roots", "at"] {
+    assert!(submit["inputSchema"]["properties"].get("context_id").is_some(), "an uploaded context is named by its id");
+    for k in ["run_id", "daemon_id", "runbook_known", "context_inside_roots", "context_known", "context_free", "at"] {
         assert!(submit["inputSchema"]["properties"].get(k).is_none(), "{k} is the handler's");
     }
     assert_eq!(submit["inputSchema"]["required"], json!(["runbook_id", "intake"]));
@@ -1012,6 +1013,10 @@ fn input_schemas_are_derived_from_the_openapi_document() {
     want.sort();
     assert_eq!(have, want);
     assert_eq!(delegate["inputSchema"]["required"], json!(["request"]));
+    assert!(delegate["inputSchema"]["properties"].get("context_id").is_some());
+    for k in ["context_known", "context_free"] {
+        assert!(delegate["inputSchema"]["properties"].get(k).is_none(), "{k} is the handler's");
+    }
     assert_eq!(delegate["inputSchema"]["properties"]["wait_seconds"]["maximum"], json!(mcp::tools::MAX_WAIT_SECONDS));
     assert_eq!(keys(&by("delegation_result")["inputSchema"]["properties"]), ["run_id"]);
     assert_eq!(by("delegation_result")["annotations"], json!({"readOnlyHint": true}));

@@ -3,8 +3,8 @@
     "suite_version": "ess-conformance/52",
     "system": "sdc",
     "specification_version": "v1",
-    "spec_digest": "a32cab9ae7877a4ae8841938e1ce911559411b8f19489b62ece2d1bacca79729",
-    "contract_digest": "c7d60ade509a8dc8435f058fd46014de90be6f9cae8807b244c660ff3a46d695",
+    "spec_digest": "6f5da040208b77a86fd31dd562b27f6bee98d269e1f04d0d3228571dda2c6d2b",
+    "contract_digest": "5b1d0b21fff2281a1b4e533422e1e93232cf3c6c116219168f2e66f4ea939127",
     "scenario_initial_state": "empty"
   },
   "events": [
@@ -1126,7 +1126,19 @@
               "kind": "literal",
               "value": "submit"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -1295,6 +1307,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -1505,7 +1521,19 @@
               "kind": "literal",
               "value": "submit"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -1667,6 +1695,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -1877,7 +1909,19 @@
               "kind": "literal",
               "value": "submit"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -2045,6 +2089,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -2253,7 +2301,19 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -2334,6 +2394,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -2559,10 +2623,6 @@
         {
           "before": 15,
           "except": []
-        },
-        {
-          "before": 27,
-          "except": []
         }
       ],
       "purpose": "`sdc.daemon.Delegate` answers `context-outside-roots` for an input that satisfies that branch's guard",
@@ -2724,9 +2784,17 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
               "kind": "literal",
               "value": false
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": true
             },
             "daemon_id": {
               "kind": "instance",
@@ -2794,195 +2862,16 @@
         {
           "step": "expect_error",
           "error": "sdc.daemon.ContextOutsideRoots"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-05T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "local"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-360364"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-360364"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-360365",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-04T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138603"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138603"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138604",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-06T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138605"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138605"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138606",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.Delegate",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-02T00:00:00Z"
-            },
-            "confinement": {
-              "kind": "literal",
-              "value": "linux"
-            },
-            "context_inside_roots": {
-              "kind": "literal",
-              "value": false
-            },
-            "daemon_id": {
-              "kind": "instance",
-              "instance": "daemon-360365"
-            },
-            "idempotency_key": {
-              "kind": "literal",
-              "value": "idempotency_key-1"
-            },
-            "model_route_alias": {
-              "kind": "literal",
-              "value": "model_route_alias-1"
-            },
-            "model_route_source": {
-              "kind": "literal",
-              "value": "protocol"
-            },
-            "repository_allowed": {
-              "kind": "literal",
-              "value": false
-            },
-            "request": {
-              "kind": "literal",
-              "value": "request-1"
-            },
-            "route": {
-              "kind": "literal",
-              "value": "route-1"
-            },
-            "route_declared": {
-              "kind": "literal",
-              "value": true
-            },
-            "run_id": {
-              "kind": "literal",
-              "value": "run_id-1"
-            },
-            "runbook_id": {
-              "kind": "literal",
-              "value": "runbook_id-1"
-            },
-            "runbook_known": {
-              "kind": "literal",
-              "value": true
-            },
-            "settings": {
-              "kind": "literal",
-              "value": {
-                "settings-1": "settings.0-1"
-              }
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.Delegate",
-            "outcome": "context-outside-roots"
-          }
-        },
-        {
-          "step": "expect_error",
-          "error": "sdc.daemon.ContextOutsideRoots"
         }
       ],
       "source": [
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -3203,6 +3092,480 @@
         }
       ]
     },
+    "sdc.daemon.Delegate/outcome/context-taken": {
+      "absent_events": [
+        {
+          "before": 15,
+          "except": []
+        }
+      ],
+      "purpose": "`sdc.daemon.Delegate` answers `context-taken` for an input that satisfies that branch's guard",
+      "steps": [
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-360360"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-360360"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-360361",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-28T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138599"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138599"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138600",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138600"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138600"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138601",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138601"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138601"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138602",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.Delegate",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-138601"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key"
+            },
+            "model_route_alias": {
+              "kind": "literal",
+              "value": "model_route_alias"
+            },
+            "model_route_source": {
+              "kind": "literal",
+              "value": "run"
+            },
+            "repository_allowed": {
+              "kind": "literal",
+              "value": true
+            },
+            "request": {
+              "kind": "literal",
+              "value": "request"
+            },
+            "route": {
+              "kind": "literal",
+              "value": "route"
+            },
+            "route_declared": {
+              "kind": "literal",
+              "value": true
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "session_id": {
+              "kind": "instance",
+              "instance": "session-360361"
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings": "settings.0"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.Delegate",
+            "outcome": "context-taken"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.ContextTaken"
+        }
+      ],
+      "source": [
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DaemonId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DelegationPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ExcludeEntry"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteName"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunSettings"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SerialKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SessionId"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Daemon"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Session"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.Delegate"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.OpenSession"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.StartDaemon"
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.Delegate",
+            "outcome": "context-taken"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DaemonStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionAnswered"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequestWithdrawn"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunCancelled"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunDelegated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEnded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEventRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunFailedToStart"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunOrphaned"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunResumed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStoppedOnRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunSubmitted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunTookKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaiting"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingForRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingOnKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionClosed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionOpened"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SubmitReplayed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionEscalated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionExpired"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionSuperseded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.ProducedRecordRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationWithheld"
+        },
+        {
+          "kind": "error",
+          "name": "sdc.daemon.ContextTaken"
+        },
+        {
+          "kind": "actor",
+          "name": "sdc.daemon.Client"
+        }
+      ]
+    },
     "sdc.daemon.Delegate/outcome/delegated": {
       "absent_events": [
         {
@@ -3298,7 +3661,19 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -3469,6 +3844,10 @@
                 "kind": "literal",
                 "value": "local"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "context_path": {
                 "kind": "literal",
                 "value": "workspace"
@@ -3536,6 +3915,10 @@
                 "kind": "literal",
                 "value": "local"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "model_route": {
                 "kind": "literal",
                 "value": "route"
@@ -3595,6 +3978,10 @@
                 "kind": "literal",
                 "value": "local"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "model_route": {
                 "kind": "literal",
                 "value": "route"
@@ -3639,6 +4026,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -3973,7 +4364,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -4057,7 +4456,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -4141,7 +4548,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -4217,6 +4632,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -4433,655 +4852,6 @@
         }
       ]
     },
-    "sdc.daemon.Delegate/outcome/no-runbook": {
-      "absent_events": [
-        {
-          "before": 15,
-          "except": []
-        },
-        {
-          "before": 27,
-          "except": []
-        }
-      ],
-      "purpose": "`sdc.daemon.Delegate` answers `no-runbook` for an input that satisfies that branch's guard",
-      "steps": [
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-01T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-360360"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-360360"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-360361",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-28T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "linux"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-138599"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-138599"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-138600",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-01T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "local"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-138600"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-138600"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-138601",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-02T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "linux"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-138601"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-138601"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-138602",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.Delegate",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-01T00:00:00Z"
-            },
-            "confinement": {
-              "kind": "literal",
-              "value": "local"
-            },
-            "context_inside_roots": {
-              "kind": "literal",
-              "value": true
-            },
-            "daemon_id": {
-              "kind": "instance",
-              "instance": "daemon-138601"
-            },
-            "idempotency_key": {
-              "kind": "literal",
-              "value": "idempotency_key"
-            },
-            "model_route_alias": {
-              "kind": "literal",
-              "value": "model_route_alias"
-            },
-            "model_route_source": {
-              "kind": "literal",
-              "value": "run"
-            },
-            "repository_allowed": {
-              "kind": "literal",
-              "value": true
-            },
-            "request": {
-              "kind": "literal",
-              "value": "request"
-            },
-            "route": {
-              "kind": "literal",
-              "value": "route"
-            },
-            "route_declared": {
-              "kind": "literal",
-              "value": true
-            },
-            "run_id": {
-              "kind": "literal",
-              "value": "run_id"
-            },
-            "runbook_id": {
-              "kind": "literal",
-              "value": "runbook_id"
-            },
-            "runbook_known": {
-              "kind": "literal",
-              "value": false
-            },
-            "session_id": {
-              "kind": "instance",
-              "instance": "session-360361"
-            },
-            "settings": {
-              "kind": "literal",
-              "value": {
-                "settings": "settings.0"
-              }
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.Delegate",
-            "outcome": "no-runbook"
-          }
-        },
-        {
-          "step": "expect_error",
-          "error": "sdc.daemon.NoSuchRunbook"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-05T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "local"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-360364"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-360364"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-360365",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-04T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138603"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138603"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138604",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-06T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138605"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138605"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138606",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.Delegate",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-02T00:00:00Z"
-            },
-            "confinement": {
-              "kind": "literal",
-              "value": "linux"
-            },
-            "context_inside_roots": {
-              "kind": "literal",
-              "value": false
-            },
-            "daemon_id": {
-              "kind": "instance",
-              "instance": "daemon-360365"
-            },
-            "idempotency_key": {
-              "kind": "literal",
-              "value": "idempotency_key-1"
-            },
-            "model_route_alias": {
-              "kind": "literal",
-              "value": "model_route_alias-1"
-            },
-            "model_route_source": {
-              "kind": "literal",
-              "value": "protocol"
-            },
-            "repository_allowed": {
-              "kind": "literal",
-              "value": false
-            },
-            "request": {
-              "kind": "literal",
-              "value": "request-1"
-            },
-            "route": {
-              "kind": "literal",
-              "value": "route-1"
-            },
-            "route_declared": {
-              "kind": "literal",
-              "value": true
-            },
-            "run_id": {
-              "kind": "literal",
-              "value": "run_id-1"
-            },
-            "runbook_id": {
-              "kind": "literal",
-              "value": "runbook_id-1"
-            },
-            "runbook_known": {
-              "kind": "literal",
-              "value": false
-            },
-            "settings": {
-              "kind": "literal",
-              "value": {
-                "settings-1": "settings.0-1"
-              }
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.Delegate",
-            "outcome": "no-runbook"
-          }
-        },
-        {
-          "step": "expect_error",
-          "error": "sdc.daemon.NoSuchRunbook"
-        }
-      ],
-      "source": [
-        {
-          "kind": "type",
-          "name": "sdc.daemon.ConfinementLevel"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.ContextPath"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.DaemonId"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.DelegationPath"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.ExcludeEntry"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.IdempotencyKey"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.RouteName"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.RouteSource"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.RunId"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.RunSettings"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.RunbookId"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.SerialKey"
-        },
-        {
-          "kind": "type",
-          "name": "sdc.daemon.SessionId"
-        },
-        {
-          "kind": "entity",
-          "name": "sdc.daemon.Daemon"
-        },
-        {
-          "kind": "entity",
-          "name": "sdc.daemon.Session"
-        },
-        {
-          "kind": "command",
-          "name": "sdc.daemon.Delegate"
-        },
-        {
-          "kind": "command",
-          "name": "sdc.daemon.OpenSession"
-        },
-        {
-          "kind": "command",
-          "name": "sdc.daemon.StartDaemon"
-        },
-        {
-          "kind": "outcome",
-          "name": {
-            "command": "sdc.daemon.Delegate",
-            "outcome": "no-runbook"
-          }
-        },
-        {
-          "kind": "outcome",
-          "name": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "kind": "outcome",
-          "name": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.DaemonStarted"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.DecisionAnswered"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.DecisionRequestWithdrawn"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.DecisionRequested"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunCancelled"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunDelegated"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunEnded"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunEventRecorded"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunFailedToStart"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunOrphaned"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunResumed"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunStarted"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunStoppedOnRoute"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunSubmitted"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunTookKey"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunWaiting"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunWaitingForRoute"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.RunWaitingOnKey"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.SessionClosed"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.SessionOpened"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.daemon.SubmitReplayed"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.DecisionEscalated"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.DecisionExpired"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.DecisionRequested"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.DecisionSuperseded"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.DecisionTaken"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.ProducedRecordRecorded"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.RecommendationRecorded"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.RecommendationTaken"
-        },
-        {
-          "kind": "event",
-          "name": "sdc.decision.RecommendationWithheld"
-        },
-        {
-          "kind": "error",
-          "name": "sdc.daemon.NoSuchRunbook"
-        },
-        {
-          "kind": "actor",
-          "name": "sdc.daemon.Client"
-        }
-      ]
-    },
     "sdc.daemon.Delegate/outcome/no-session": {
       "absent_events": [
         {
@@ -5141,7 +4911,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -5217,6 +4995,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -5426,14 +5208,484 @@
         }
       ]
     },
-    "sdc.daemon.Delegate/outcome/repository-refused": {
+    "sdc.daemon.Delegate/outcome/no-such-context": {
       "absent_events": [
         {
           "before": 15,
           "except": []
+        }
+      ],
+      "purpose": "`sdc.daemon.Delegate` answers `no-such-context` for an input that satisfies that branch's guard",
+      "steps": [
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-360360"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-360360"
+            }
+          }
         },
         {
-          "before": 27,
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-360361",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-28T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138599"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138599"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138600",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138600"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138600"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138601",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138601"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138601"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138602",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.Delegate",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": false
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-138601"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key"
+            },
+            "model_route_alias": {
+              "kind": "literal",
+              "value": "model_route_alias"
+            },
+            "model_route_source": {
+              "kind": "literal",
+              "value": "run"
+            },
+            "repository_allowed": {
+              "kind": "literal",
+              "value": true
+            },
+            "request": {
+              "kind": "literal",
+              "value": "request"
+            },
+            "route": {
+              "kind": "literal",
+              "value": "route"
+            },
+            "route_declared": {
+              "kind": "literal",
+              "value": true
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "session_id": {
+              "kind": "instance",
+              "instance": "session-360361"
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings": "settings.0"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.Delegate",
+            "outcome": "no-such-context"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.NoSuchContext"
+        }
+      ],
+      "source": [
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DaemonId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DelegationPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ExcludeEntry"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteName"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunSettings"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SerialKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SessionId"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Daemon"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Session"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.Delegate"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.OpenSession"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.StartDaemon"
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.Delegate",
+            "outcome": "no-such-context"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DaemonStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionAnswered"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequestWithdrawn"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunCancelled"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunDelegated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEnded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEventRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunFailedToStart"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunOrphaned"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunResumed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStoppedOnRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunSubmitted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunTookKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaiting"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingForRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingOnKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionClosed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionOpened"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SubmitReplayed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionEscalated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionExpired"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionSuperseded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.ProducedRecordRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationWithheld"
+        },
+        {
+          "kind": "error",
+          "name": "sdc.daemon.NoSuchContext"
+        },
+        {
+          "kind": "actor",
+          "name": "sdc.daemon.Client"
+        }
+      ]
+    },
+    "sdc.daemon.Delegate/outcome/repository-refused": {
+      "absent_events": [
+        {
+          "before": 15,
           "except": []
         }
       ],
@@ -5596,7 +5848,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -5666,195 +5926,16 @@
         {
           "step": "expect_error",
           "error": "sdc.daemon.RepositoryRefused"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.StartDaemon",
-          "actor": "sdc.daemon.Operator",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-05T00:00:00Z"
-            },
-            "confinement_floor": {
-              "kind": "literal",
-              "value": "local"
-            },
-            "daemon_id": {
-              "kind": "literal",
-              "value": "daemon_id-360364"
-            },
-            "principal": {
-              "kind": "literal",
-              "value": "principal-360364"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.StartDaemon",
-            "outcome": "started"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "daemon-360365",
-          "entity": "sdc.daemon.Daemon",
-          "event": "sdc.daemon.DaemonStarted",
-          "field": "daemon_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-04T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138603"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138603"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138604",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.OpenSession",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-06T00:00:00Z"
-            },
-            "client": {
-              "kind": "literal",
-              "value": "client-138605"
-            },
-            "session_id": {
-              "kind": "literal",
-              "value": "session_id-138605"
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.OpenSession",
-            "outcome": "opened"
-          }
-        },
-        {
-          "step": "capture_instance",
-          "instance": "session-138606",
-          "entity": "sdc.daemon.Session",
-          "event": "sdc.daemon.SessionOpened",
-          "field": "session_id"
-        },
-        {
-          "step": "execute_command",
-          "command": "sdc.daemon.Delegate",
-          "actor": "sdc.daemon.Client",
-          "input": {
-            "at": {
-              "kind": "literal",
-              "value": "2020-01-02T00:00:00Z"
-            },
-            "confinement": {
-              "kind": "literal",
-              "value": "linux"
-            },
-            "context_inside_roots": {
-              "kind": "literal",
-              "value": true
-            },
-            "daemon_id": {
-              "kind": "instance",
-              "instance": "daemon-360365"
-            },
-            "idempotency_key": {
-              "kind": "literal",
-              "value": "idempotency_key-1"
-            },
-            "model_route_alias": {
-              "kind": "literal",
-              "value": "model_route_alias-1"
-            },
-            "model_route_source": {
-              "kind": "literal",
-              "value": "protocol"
-            },
-            "repository_allowed": {
-              "kind": "literal",
-              "value": false
-            },
-            "request": {
-              "kind": "literal",
-              "value": "request-1"
-            },
-            "route": {
-              "kind": "literal",
-              "value": "route-1"
-            },
-            "route_declared": {
-              "kind": "literal",
-              "value": true
-            },
-            "run_id": {
-              "kind": "literal",
-              "value": "run_id-1"
-            },
-            "runbook_id": {
-              "kind": "literal",
-              "value": "runbook_id-1"
-            },
-            "runbook_known": {
-              "kind": "literal",
-              "value": true
-            },
-            "settings": {
-              "kind": "literal",
-              "value": {
-                "settings-1": "settings.0-1"
-              }
-            }
-          }
-        },
-        {
-          "step": "expect_outcome",
-          "outcome": {
-            "command": "sdc.daemon.Delegate",
-            "outcome": "repository-refused"
-          }
-        },
-        {
-          "step": "expect_error",
-          "error": "sdc.daemon.RepositoryRefused"
         }
       ],
       "source": [
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -6245,7 +6326,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -6432,7 +6521,15 @@
               "kind": "literal",
               "value": "linux"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_known": {
               "kind": "literal",
               "value": false
             },
@@ -6504,6 +6601,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -6838,7 +6939,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -6914,6 +7023,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -9338,7 +9451,19 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -9501,6 +9626,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -9691,7 +9820,19 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -9847,6 +9988,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -10037,7 +10182,19 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -10199,6 +10356,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -11842,7 +12003,19 @@
               "kind": "literal",
               "value": "submit"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -11929,6 +12102,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -12331,9 +12508,17 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
               "kind": "literal",
               "value": false
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": true
             },
             "daemon_id": {
               "kind": "instance",
@@ -12502,7 +12687,15 @@
               "kind": "literal",
               "value": "linux"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_known": {
               "kind": "literal",
               "value": false
             },
@@ -12562,6 +12755,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -12794,6 +12991,659 @@
         }
       ]
     },
+    "sdc.daemon.SubmitRun/outcome/context-taken": {
+      "absent_events": [
+        {
+          "before": 15,
+          "except": []
+        },
+        {
+          "before": 27,
+          "except": []
+        }
+      ],
+      "purpose": "`sdc.daemon.SubmitRun` answers `context-taken` for an input that satisfies that branch's guard",
+      "steps": [
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-360360"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-360360"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-360361",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-28T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138599"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138599"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138600",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138600"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138600"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138601",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138601"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138601"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138602",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.SubmitRun",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-138601"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key"
+            },
+            "intake": {
+              "kind": "literal",
+              "value": "intake"
+            },
+            "route_refused": {
+              "kind": "literal",
+              "value": "route_refused"
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "session_id": {
+              "kind": "instance",
+              "instance": "session-360361"
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings": "settings.0"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "context-taken"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.ContextTaken"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-05T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-360364"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-360364"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-360365",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-04T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-138603"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-138603"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-138604",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-06T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-138605"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-138605"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-138606",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.SubmitRun",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-360365"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key-1"
+            },
+            "intake": {
+              "kind": "literal",
+              "value": "intake-1"
+            },
+            "route_refused": {
+              "kind": "literal",
+              "value": "route_refused-1"
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id-1"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id-1"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings-1": "settings.0-1"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "context-taken"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.ContextTaken"
+        }
+      ],
+      "source": [
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DaemonId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DeciderKind"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ExcludeEntry"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RoleRoutes"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteName"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunSettings"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookVersion"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SerialKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SessionId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.decision.AutonomyLevel"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Daemon"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Session"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.OpenSession"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.StartDaemon"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.SubmitRun"
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "context-taken"
+          }
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DaemonStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionAnswered"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequestWithdrawn"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunCancelled"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunDelegated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEnded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEventRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunFailedToStart"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunOrphaned"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunResumed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStoppedOnRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunSubmitted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunTookKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaiting"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingForRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingOnKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionClosed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionOpened"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SubmitReplayed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionEscalated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionExpired"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionSuperseded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.ProducedRecordRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationWithheld"
+        },
+        {
+          "kind": "error",
+          "name": "sdc.daemon.ContextTaken"
+        },
+        {
+          "kind": "actor",
+          "name": "sdc.daemon.Client"
+        }
+      ]
+    },
     "sdc.daemon.SubmitRun/outcome/no-daemon": {
       "absent_events": [
         {
@@ -12904,7 +13754,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -12968,7 +13826,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -13032,7 +13898,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -13092,6 +13966,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -13490,7 +14368,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -13661,7 +14547,15 @@
               "kind": "literal",
               "value": "linux"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_known": {
               "kind": "literal",
               "value": false
             },
@@ -13721,6 +14615,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -14012,7 +14910,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -14072,6 +14978,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -14293,6 +15203,659 @@
         }
       ]
     },
+    "sdc.daemon.SubmitRun/outcome/no-such-context": {
+      "absent_events": [
+        {
+          "before": 15,
+          "except": []
+        },
+        {
+          "before": 27,
+          "except": []
+        }
+      ],
+      "purpose": "`sdc.daemon.SubmitRun` answers `no-such-context` for an input that satisfies that branch's guard",
+      "steps": [
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-360360"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-360360"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-360361",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-28T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138599"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138599"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138600",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138600"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138600"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138601",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-138601"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-138601"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-138602",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.SubmitRun",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": false
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-138601"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key"
+            },
+            "intake": {
+              "kind": "literal",
+              "value": "intake"
+            },
+            "route_refused": {
+              "kind": "literal",
+              "value": "route_refused"
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "session_id": {
+              "kind": "instance",
+              "instance": "session-360361"
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings": "settings.0"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "no-such-context"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.NoSuchContext"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.StartDaemon",
+          "actor": "sdc.daemon.Operator",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-05T00:00:00Z"
+            },
+            "confinement_floor": {
+              "kind": "literal",
+              "value": "local"
+            },
+            "daemon_id": {
+              "kind": "literal",
+              "value": "daemon_id-360364"
+            },
+            "principal": {
+              "kind": "literal",
+              "value": "principal-360364"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "daemon-360365",
+          "entity": "sdc.daemon.Daemon",
+          "event": "sdc.daemon.DaemonStarted",
+          "field": "daemon_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-04T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-138603"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-138603"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-138604",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.OpenSession",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-06T00:00:00Z"
+            },
+            "client": {
+              "kind": "literal",
+              "value": "client-138605"
+            },
+            "session_id": {
+              "kind": "literal",
+              "value": "session_id-138605"
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "step": "capture_instance",
+          "instance": "session-138606",
+          "entity": "sdc.daemon.Session",
+          "event": "sdc.daemon.SessionOpened",
+          "field": "session_id"
+        },
+        {
+          "step": "execute_command",
+          "command": "sdc.daemon.SubmitRun",
+          "actor": "sdc.daemon.Client",
+          "input": {
+            "at": {
+              "kind": "literal",
+              "value": "2020-01-02T00:00:00Z"
+            },
+            "confinement": {
+              "kind": "literal",
+              "value": "linux"
+            },
+            "context_free": {
+              "kind": "literal",
+              "value": false
+            },
+            "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
+              "kind": "literal",
+              "value": false
+            },
+            "daemon_id": {
+              "kind": "instance",
+              "instance": "daemon-360365"
+            },
+            "idempotency_key": {
+              "kind": "literal",
+              "value": "idempotency_key-1"
+            },
+            "intake": {
+              "kind": "literal",
+              "value": "intake-1"
+            },
+            "route_refused": {
+              "kind": "literal",
+              "value": "route_refused-1"
+            },
+            "run_id": {
+              "kind": "literal",
+              "value": "run_id-1"
+            },
+            "runbook_id": {
+              "kind": "literal",
+              "value": "runbook_id-1"
+            },
+            "runbook_known": {
+              "kind": "literal",
+              "value": true
+            },
+            "settings": {
+              "kind": "literal",
+              "value": {
+                "settings-1": "settings.0-1"
+              }
+            }
+          }
+        },
+        {
+          "step": "expect_outcome",
+          "outcome": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "no-such-context"
+          }
+        },
+        {
+          "step": "expect_error",
+          "error": "sdc.daemon.NoSuchContext"
+        }
+      ],
+      "source": [
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementLevel"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextPath"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DaemonId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.DeciderKind"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ExcludeEntry"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.IdempotencyKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RoleRoutes"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteName"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RouteSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunSettings"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.RunbookVersion"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SerialKey"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.SessionId"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.decision.AutonomyLevel"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Daemon"
+        },
+        {
+          "kind": "entity",
+          "name": "sdc.daemon.Session"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.OpenSession"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.StartDaemon"
+        },
+        {
+          "kind": "command",
+          "name": "sdc.daemon.SubmitRun"
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.OpenSession",
+            "outcome": "opened"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.StartDaemon",
+            "outcome": "started"
+          }
+        },
+        {
+          "kind": "outcome",
+          "name": {
+            "command": "sdc.daemon.SubmitRun",
+            "outcome": "no-such-context"
+          }
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DaemonStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionAnswered"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequestWithdrawn"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunCancelled"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunDelegated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEnded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunEventRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunFailedToStart"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunOrphaned"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunResumed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStarted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunStoppedOnRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunSubmitted"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunTookKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaiting"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingForRoute"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.RunWaitingOnKey"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionClosed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SessionOpened"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.daemon.SubmitReplayed"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionEscalated"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionExpired"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionRequested"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionSuperseded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.DecisionTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.ProducedRecordRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationRecorded"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationTaken"
+        },
+        {
+          "kind": "event",
+          "name": "sdc.decision.RecommendationWithheld"
+        },
+        {
+          "kind": "error",
+          "name": "sdc.daemon.NoSuchContext"
+        },
+        {
+          "kind": "actor",
+          "name": "sdc.daemon.Client"
+        }
+      ]
+    },
     "sdc.daemon.SubmitRun/outcome/route-refused": {
       "absent_events": [
         {
@@ -14463,7 +16026,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -14634,7 +16205,15 @@
               "kind": "literal",
               "value": "linux"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -14694,6 +16273,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -15040,7 +16623,15 @@
               "kind": "literal",
               "value": "local"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -15100,6 +16691,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -15441,7 +17036,19 @@
               "kind": "literal",
               "value": "submit"
             },
+            "context_free": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_id": {
+              "kind": "literal",
+              "value": "context_id"
+            },
             "context_inside_roots": {
+              "kind": "literal",
+              "value": true
+            },
+            "context_known": {
               "kind": "literal",
               "value": true
             },
@@ -15587,6 +17194,10 @@
                 "kind": "literal",
                 "value": "submit"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "context_path": {
                 "kind": "literal",
                 "value": "context_path"
@@ -15676,6 +17287,10 @@
                 "kind": "literal",
                 "value": "submit"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "decider": {
                 "kind": "literal",
                 "value": "decider"
@@ -15751,6 +17366,10 @@
                 "kind": "literal",
                 "value": "submit"
               },
+              "context_id": {
+                "kind": "literal",
+                "value": "context_id"
+              },
               "decider": {
                 "kind": "literal",
                 "value": "decider"
@@ -15807,6 +17426,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -17263,6 +18886,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -17585,6 +19212,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -18082,6 +19713,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -18756,6 +20391,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -19671,6 +21310,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -20161,6 +21804,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -20991,6 +22638,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -21633,6 +23284,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -22375,6 +24030,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -23084,6 +24743,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -23781,6 +25444,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -24190,6 +25857,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -24875,6 +26546,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -25591,6 +27266,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -26088,6 +27767,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -26773,6 +28456,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -27192,6 +28879,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -28330,6 +30021,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",

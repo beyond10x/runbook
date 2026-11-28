@@ -3,8 +3,8 @@
     "suite_version": "ess-conformance/34",
     "system": "sdc",
     "specification_version": "v1",
-    "spec_digest": "a32cab9ae7877a4ae8841938e1ce911559411b8f19489b62ece2d1bacca79729",
-    "contract_digest": "c7d60ade509a8dc8435f058fd46014de90be6f9cae8807b244c660ff3a46d695",
+    "spec_digest": "6f5da040208b77a86fd31dd562b27f6bee98d269e1f04d0d3228571dda2c6d2b",
+    "contract_digest": "5b1d0b21fff2281a1b4e533422e1e93232cf3c6c116219168f2e66f4ea939127",
     "scenario_initial_state": "empty"
   },
   "scenarios": {
@@ -338,6 +338,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -660,6 +664,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -1157,6 +1165,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -1831,6 +1843,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -2746,6 +2762,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -3236,6 +3256,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -4066,6 +4090,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -4708,6 +4736,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -5450,6 +5482,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -6159,6 +6195,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -6856,6 +6896,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -7265,6 +7309,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -7950,6 +7998,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -8666,6 +8718,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -9163,6 +9219,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -9848,6 +9908,10 @@
         },
         {
           "kind": "type",
+          "name": "sdc.daemon.ContextId"
+        },
+        {
+          "kind": "type",
           "name": "sdc.daemon.ContextPath"
         },
         {
@@ -10267,6 +10331,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
@@ -11405,6 +11473,10 @@
         {
           "kind": "type",
           "name": "sdc.daemon.ConfinementSource"
+        },
+        {
+          "kind": "type",
+          "name": "sdc.daemon.ContextId"
         },
         {
           "kind": "type",
