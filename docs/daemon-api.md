@@ -189,6 +189,24 @@ rows from the host when asked.
 One run with its open decision requests is two reads, `run` and `open-decisions`: a view has one
 source entity, so the language cannot join them in one row.
 
+Every instant a view answers is read from the daemon's one clock: `submitted_at`, `started_at` and `ended_at` of a
+run, `started_at` of the view `configuration`, `read_at`, `wake_last_sent_at`, `wake_last_answered_at`,
+`wake_joinable_sent_at`, `wake_joinable_until`, `ceiling_refused_at` and `wake_cap_refused_at` of the view `routes`,
+the `at` of an event. That clock is the `Clock` of the daemon's state (the module documentation of
+`runbook/src/clock.rs`, "The one clock of the daemon"): the host's clock, `SystemClock`, in a daemon `runbook serve`
+starts, and a settable clock only in a test that builds the daemon in process (`Daemon::start_with_clock`); no option,
+environment variable or request sets it. An instant a view computes is on the same clock: `wake_joinable_until` is
+the instant of the wake plus the route's `start_wait_seconds` (`crate::clock::format_instant` in `wake_figures`,
+`runbook/src/commands.rs`), and the day and the figures of a row are read at the clock's reading when the view is
+asked (`st.now_millis()` in `wake_figures`; the gateways' rows take theirs from the same clock in `gateway_rows`). A
+client compares such an instant with its own clock and allows for the skew between the two. No view answers the
+clock's reading now: `started_at` of the view `configuration` is its reading when the daemon started
+(`Daemon::daemon_configuration`), not now. The daemon promises no HTTP `Date` header either: none is written in this
+repository (no hit in `runbook/src/api/` or `runbook/src/serve.rs`), and the server library (axum over HTTP/1) may
+add one of the host's system time, which under a test's clock is not the daemon's clock (*inferred*, not observed). A
+client that needs the daemon's now reads an instant the daemon wrote at a moment the client knows, such as the
+`submitted_at` of a run it just submitted.
+
 ### Model routes
 
 The daemon's `runbook.toml` (the file `--config` or `RUNBOOK_CONFIG` names, or the one the walk finds; a file a
@@ -492,11 +510,32 @@ row reads null). A wake is not sent when `wake_booked_micro_usd + pod_booked_mic
 the second. The phase is the one of the row (the last read of the gateway, at most 15 s of the daemon's clock old);
 the figures are read when the view is asked.
 
-Which answer ends a gateway's spend ceiling for a client: the newest wake's answer, `wake_last_answer`, not the
-instant of a send. A wake sent after `ceiling_refused_at` that is answered `4xx`, `5xx`, `no-answer` or is still
-`none-yet` says nothing of the ceiling; one answered `2xx` says the gateway took a wake again. `ceiling_refused_at`
-keeps its meaning, the day's newest `spend-ceiling` answer (stories `the-routes-row-says-how-the-newest-wake-was-answered`,
-`a-refused-wake-records-the-cap-in-force`, `the-routes-row-says-whether-a-new-run-would-join-a-wake`).
+Which answer ends a gateway's spend ceiling for a client, by the order of sending, not of answering.
+`wake_last_answer` is the answer of the wake sent last, not the newest answer: of the route's sent wakes in the order
+of the journal, each matched to its answer per run, first in first out, it is the last one's (`sent_wakes`,
+`wake_figures`, `runbook/src/commands.rs`). The three cases:
+A `2xx` answered to an earlier-sent wake after a `spend-ceiling` answered to a later-sent one is shown nowhere on the
+row and ends nothing: the row shows the later wake's answer, `spend-ceiling`. A `2xx` answered before
+`ceiling_refused_at`, to an earlier wake, does not end the ceiling either. Only a wake sent after the ceiling wake and
+answered `2xx` ends it: the gateway took a wake again. So `wake_last_answer` is `2xx` only when the gateway took the
+wake sent last, sent after every ceiling wake; a wake sent after the ceiling wake that is answered `4xx`, `5xx`,
+`no-answer` or is still `none-yet` says nothing of the ceiling.
+`ceiling_refused_at` covers the daemon's day only: it is the newest `spend-ceiling` answer by the instant of the
+answer on the day (UTC) of the daemon's clock, a run event `runbook.route-wake-answered` or the line
+`route.wake-answered` of a run closed before it came (`ceiling_refused_at`, `runbook/src/commands.rs`), and nothing on
+the row ends it; `wake_last_sent_at` and `wake_last_answer` span days. A ceiling answered on an earlier day leaves no
+`ceiling_refused_at`, while `wake_last_answer` may still say `spend-ceiling` (stories
+`the-routes-row-says-how-the-newest-wake-was-answered`, `a-refused-wake-records-the-cap-in-force`,
+`the-routes-row-says-whether-a-new-run-would-join-a-wake`).
+
+The daemon holds no figure of a gateway's own spend-ceiling caps, and runbook does not read the gateway's `/v1/limits`
+route, which a consumer names as their source (the consumer's statement, not read in this repository; that route's
+contract is the gateway's, in its own repository). Of a gateway's answer to a wake the daemon keeps the status and the
+error code only (`WakeAnswer`, filled by `RouteTable::wake`, `runbook/src/routes.rs`: the body's `error.code`; its
+message and any figure in it are dropped), so no member of a row and no event holds a gateway's cap, and runbook adds
+no member for one. `wake_cap_refused_cap_micro_usd` is the daemon's own wake cap (above), not the gateway's. This
+repository's gateway document names the refusal only (`docs/model-routes.md`, "Refusals a dispatcher meets":
+`spend-ceiling`, `503`, a pod start would pass a cap).
 
 `wake_needed` and `wake_joinable` answer two questions: `wake_needed` says a run waits now and the daemon sends no wake
 for it; `wake_joinable` says a run that wakes the route now would join the wake in flight instead of
