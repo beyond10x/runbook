@@ -188,7 +188,12 @@ A prototype. No interface is stable. Releases are source releases at bare-versio
 
 - Notes per release: [CHANGELOG.md](CHANGELOG.md), [docs/releases/](docs/releases/) and
   [docs/releasing.md](docs/releasing.md).
-- New in 0.16.0 over 0.15.0 (nothing is unreleased): the row of the view `routes` answers the route's
+- Unreleased since 0.16.0 (`CHANGELOG.md`, [Unreleased]): the run event `runbook.route-pod-time` answers each UTC day
+  and a live run answers its pod time so far; the views `routes` and `catalog` answer `wake_on_submit`,
+  the price per hour and the gateways' base URLs; a client uploads a dispatch's context as a tar archive and names
+  it by `context_id`; a container image runs one headless agent session (`container/session/`); the daemon API says
+  whose clock its instants are and which wake answer ends a gateway's spend ceiling.
+- New in 0.16.0 over 0.15.0: the row of the view `routes` answers the route's
   `start_wait_seconds`, how and when its newest wake was answered, the day's newest refusal for the wake cap with the
   cap in force, and whether a run that wakes the route now would join a wake in flight. No change is breaking. No
   evaluation run was made on this code ([docs/releases/0.16.0.md](docs/releases/0.16.0.md)).
