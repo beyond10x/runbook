@@ -567,12 +567,14 @@ Every header is read and every entry checked before anything is written; a refus
 |---|---|---|
 | `context-not-tar` | The first 512 bytes are no tar header: an empty body, a gzip body, no `ustar` magic, a checksum that does not hold. | |
 | `context-archive-unreadable` | A later header fails, data are cut short, or bytes follow the end of the archive. | |
-| `context-entry-refused` | An absolute path; a `..`, empty or NUL part; a path over 4,096 bytes or a name over 255; a symbolic link whose target is absolute, goes above the root from the link's place, or goes up from another link of the archive; a hard link whose target is absolute, outside the tree or no earlier regular file of the archive; a path through an earlier link or file; a device, a fifo, a sparse entry or any other type than a file, a directory or a link; a path twice. | `entry` (the path as shown), `kind` |
-| `context-upload-over-bound` | More entries than `[delegation] copy_max_entries` or more bytes than `copy_max_bytes`, counted as the copy counts them, so an accepted upload is not refused at the copy for its size. | `key`, `bound` |
+| `context-entry-refused` | An absolute path; a `..`, empty or NUL part; a path over 4,096 bytes or a name over 255; a symbolic link whose target is absolute, goes above the root when it is read from the link's directory name by name, or goes up (`..`) after any name on its way that is a symbolic link of the archive; a hard link whose target is absolute, outside the tree or no earlier regular file of the archive; a path through an earlier link or file; a device, a fifo, a sparse entry or any other type than a file, a directory or a link; a path twice. | `entry` (the path as shown), `kind` |
+| `context-path-too-deep` | A path of more than 256 names (a `.` part is no name). The bound keeps the descriptors that writing and removing an upload hold, one per level, well under a service's common limit of 1,024. | `entry`, `bound` |
+| `context-upload-over-bound` | More entries than `[delegation] copy_max_entries` or more bytes than `copy_max_bytes`. The upload counts every entry and byte it stores, `.git` and the daemon's excluded paths included, and each directory a path implies, so its count is at least the copy's and an accepted upload is not refused at the copy for its size. | `key`, `bound` |
 
 The daemon keeps an upload under its state directory, `contexts/<id>/`, written into a directory of its own and
-renamed there once every entry is written: directories `0700`, files `0600` plus the owner's execute bit where the
-archive gave one, never a set-id or sticky bit. Each entry is written through the directory that holds it, opened one
+renamed there once every entry is written: directories `0700`, a file `0700` when the archive gave it any execute bit
+and else `0600`, never a set-id or sticky bit. A run's workspace from a `context_id` carries these modes, where a copy
+of a `context_path` keeps the bits of the source. Each entry is written through the directory that holds it, opened one
 name at a time without following a link.
 
 A submit or a delegation names an upload with `context_id`, beside no `context_path` (a delegation's `workspace`):
@@ -586,7 +588,8 @@ An upload is taken by one run. The run copies it into its workspace as it copies
 daemon removes the upload after the copy, whether the copy was made or failed. A run cancelled or ended before its
 copy leaves no upload behind. An upload no run took is removed one hour after it was made, by the daemon's clock. The
 sweep runs at each upload and at each start (after the runs the start ended); at a start it also removes what an
-upload or a removal left when the daemon stopped. An upload a live run took is kept across a restart until its copy.
+upload or a removal left when the daemon stopped. A removal that fails is said on standard error and tried again by
+the next sweep. An upload a live run took is kept across a restart until its copy.
 A submit that repeats an `idempotency_key` is not asked about its `context_id`: it answers `already-submitted`. The
 `runs` views and the `run` view name a run's `context_id`.
 

@@ -1382,6 +1382,8 @@ struct Inner {
     state: Mutex<State>,
     runtime: Arc<dyn Runtime>,
     cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// What a removal of an upload left when it failed: the next sweep removes it again (`Daemon::sweep_uploads`).
+    unremoved: Mutex<Vec<PathBuf>>,
     steps: Mutex<HashMap<String, Step>>,
     threads: Mutex<Vec<JoinHandle<()>>>,
     stopping: AtomicBool,
@@ -1466,6 +1468,7 @@ impl Daemon {
                 state: Mutex::new(state),
                 runtime,
                 cancels: Mutex::new(HashMap::new()),
+                unremoved: Mutex::new(Vec::new()),
                 steps: Mutex::new(HashMap::new()),
                 threads: Mutex::new(Vec::new()),
                 stopping: AtomicBool::new(false),
@@ -1568,13 +1571,13 @@ impl Daemon {
     /// is live and removed once it is not; one no run took is removed one hour of the daemon's clock after it was made. At
     /// the start it also removes what an upload or a removal left when the daemon stopped. The holders are read under the
     /// state's lock, which every admission of an id takes too, and each upload is taken out of `contexts/` by a rename
-    /// there; the files are removed after the lock is let go.
+    /// there; the files are removed after the lock is let go. What a removal before it could not remove is removed again.
     fn sweep_uploads(&self, at_start: bool) {
         use crate::context_upload::{is_id, is_leftover, set_aside, young};
         let contexts = self.contexts_dir();
         let Ok(listing) = std::fs::read_dir(&contexts) else { return };
         let names: Vec<String> = listing.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
-        let mut gone = Vec::new();
+        let mut gone = std::mem::take(&mut *lock(&self.inner.unremoved));
         {
             let st = self.st();
             let now = st.now_millis();
@@ -1604,7 +1607,15 @@ impl Daemon {
             }
         }
         for path in gone {
-            let _ = std::fs::remove_dir_all(path);
+            self.discard(path);
+        }
+    }
+
+    /// Removes what an upload left at `path`; a failure is said on standard error and kept for the next sweep.
+    fn discard(&self, path: PathBuf) {
+        if let Err(why) = crate::context_upload::discard(&path) {
+            eprintln!("runbook serve: an upload could not be removed, the next sweep tries again: {why}");
+            lock(&self.inner.unremoved).push(path);
         }
     }
 
@@ -1631,7 +1642,9 @@ impl Daemon {
 
     /// Removes the upload a run took, if it is there: after its copy, and when the run ends or is cancelled before it.
     fn remove_upload(&self, id: &str) {
-        crate::context_upload::remove(&self.contexts_dir(), id);
+        if let Some(gone) = crate::context_upload::set_aside(&self.contexts_dir(), id) {
+            self.discard(gone);
+        }
     }
 
     /// Read the state under its lock (the event streams, `api::sse`); `f` must not wait.

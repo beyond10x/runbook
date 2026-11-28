@@ -11,21 +11,25 @@
 //!
 //! What [`plan`] refuses (`context-entry-refused`, the entry and its kind named): an absolute path, a `..` or empty part
 //! (a `//`, or a trailing `/` on an entry that is no directory), a NUL, a path over [`MAX_PATH_BYTES`] or a name over
-//! [`MAX_NAME_BYTES`]; a symbolic link whose target is absolute or, resolved from the link's place, goes above the root, or
-//! goes up (`..`) from another symbolic link of the archive; a hard link whose target is absolute, leaves the tree or is no
+//! [`MAX_NAME_BYTES`]; a symbolic link whose target is absolute or, resolved lexically from the link's directory, goes
+//! above the root, or goes up (`..`) after any name on its way that is a symbolic link of the archive; a hard link whose target is absolute, leaves the tree or is no
 //! earlier regular file of the archive; an entry whose path passes through an earlier link or file of the archive; a
 //! device, a fifo, a sparse entry (typeflag `S`, or a pax record `GNU.sparse.*`) and any type that is not a regular file, a
-//! directory or a link; a path twice; an entry type that is no file and declares data. More entries than
-//! `[delegation] copy_max_entries` (each entry, and each directory a path implies, as the copy counts them) or more bytes
-//! than `copy_max_bytes` (the bytes of the files as they are unpacked, a hard link counting its target's again, as the copy
-//! reads it again) is `context-upload-over-bound`, so an accepted upload is not refused at the copy for size. The first
+//! directory or a link; a path twice; an entry type that is no file and declares data. A path of more than [`MAX_DEPTH`]
+//! names is `context-path-too-deep`. More entries than `[delegation] copy_max_entries` (every entry it stores, and each
+//! directory a path implies) or more bytes than `copy_max_bytes` (the bytes of the files as they are unpacked, a hard link
+//! counting its target's again) is `context-upload-over-bound`: the upload counts every entry and byte it stores, `.git`
+//! and the daemon's excluded paths included, so its count is at least the copy's and an accepted upload is not refused at
+//! the copy for size. The first
 //! 512-byte block decides whether the body is a tar at all (`context-not-tar`: a gzip body, an empty body, no ustar magic,
 //! a checksum that does not hold); a later header that fails, data cut short or bytes after the end of the archive is
 //! `context-archive-unreadable`.
 //!
-//! [`keep`] writes every entry through the directory that holds it, opened from the tree's root one name at a time without
-//! following a link, and creates each file and link with `O_EXCL`: directories `0700`, files `0600` and the owner's
-//! execute bit when the archive gave one; set-id and sticky bits are never written.
+//! The plan holds the paths as a tree that keeps each name once, so its memory grows with the body. [`keep`] writes every
+//! entry through the directory that holds it, opened one name at a time without following a link and held open, one
+//! descriptor per level, while the entries below it are written; it creates each file and link with `O_EXCL`: directories
+//! `0700`, a file `0700` when the archive gave it any execute bit and else `0600`; set-id and sticky bits are never
+//! written. A run's workspace carries these modes, where a `context_path` copy keeps the source's.
 
 use crate::context_copy::CopyRules;
 use serde_json::{json, Value};
@@ -50,6 +54,9 @@ pub const MEDIA_TYPE: &str = "application/x-tar";
 pub const MAX_PATH_BYTES: usize = 4096;
 /// The longest name (one part of a path), in bytes: the file system's own bound.
 pub const MAX_NAME_BYTES: usize = 255;
+/// The most names of an entry's path (`context-path-too-deep`): it bounds the descriptors the write and the removal of an
+/// upload hold, one per level, well under a service's common limit of 1024.
+pub const MAX_DEPTH: usize = 256;
 /// How long an upload no run took is kept, in milliseconds of the daemon's clock.
 pub const LIFETIME_MILLIS: i64 = 60 * 60 * 1000;
 /// The directory of the uploads under the daemon's state directory.
@@ -75,6 +82,8 @@ pub enum Refusal {
     Entry { entry: String, kind: &'static str, why: String },
     /// Over a bound of the copy (`context-upload-over-bound`): the key of `[delegation]` and its value.
     OverBound { key: &'static str, bound: u64 },
+    /// A path of more than [`MAX_DEPTH`] names (`context-path-too-deep`): the entry's path as shown.
+    TooDeep { entry: String },
     /// The daemon could not keep the upload: an error of its own.
     Failed(String),
 }
@@ -86,6 +95,7 @@ impl Refusal {
             Refusal::Unreadable(_) => "context-archive-unreadable",
             Refusal::Entry { .. } => "context-entry-refused",
             Refusal::OverBound { .. } => "context-upload-over-bound",
+            Refusal::TooDeep { .. } => "context-path-too-deep",
             Refusal::Failed(_) => "internal error",
         }
     }
@@ -107,11 +117,13 @@ impl Refusal {
                 let unit = if *key == "copy_max_bytes" { "bytes" } else { "entries" };
                 format!("the archive is over the bound of {bound} {unit} ([delegation] {key}, the bound of the copy into a workspace); nothing was kept")
             }
+            Refusal::TooDeep { entry } => format!("the path of the entry {entry:?} has more than {MAX_DEPTH} names; nothing was kept"),
             Refusal::Failed(why) => format!("the upload could not be kept: {why}"),
         }
     }
 
-    /// The body of the answer: `{refused, message}`, with `entry` and `kind` for an entry, `key` and `bound` for a bound.
+    /// The body of the answer: `{refused, message}`, with `entry` and `kind` for an entry, `key` and `bound` for a bound of
+    /// the copy, `entry` and `bound` for a path too deep.
     pub fn body(&self) -> Value {
         let mut body = json!({"refused": self.code(), "message": self.message()});
         match self {
@@ -122,6 +134,10 @@ impl Refusal {
             Refusal::OverBound { key, bound } => {
                 body["key"] = json!(key);
                 body["bound"] = json!(bound);
+            }
+            Refusal::TooDeep { entry } => {
+                body["entry"] = json!(entry);
+                body["bound"] = json!(MAX_DEPTH);
             }
             _ => {}
         }
@@ -153,13 +169,14 @@ enum Kind {
     /// A regular file: its bytes are `body[at..at + len]`.
     File { at: usize, len: usize, exec: bool },
     Symlink(Vec<u8>),
-    /// A hard link to the earlier file at these parts.
-    Hardlink(Vec<Vec<u8>>),
+    /// A hard link to the earlier file at this node.
+    Hardlink(u32),
 }
 
+/// One planned entry: the node of the tree it writes.
 #[derive(Clone, Debug)]
 struct Entry {
-    parts: Vec<Vec<u8>>,
+    node: u32,
     kind: Kind,
 }
 
@@ -174,9 +191,67 @@ enum Node {
     Hardlink(u64),
 }
 
+/// The root of the tree of an archive's paths.
+const ROOT: u32 = 0;
+
+/// One path of the archive: its own name once, its parent and its children by name, so the plan holds each name of the
+/// archive once and its memory grows with the body, never with the square of a path's depth.
+#[derive(Debug)]
+struct TreeNode {
+    parent: u32,
+    name: Box<[u8]>,
+    node: Node,
+    children: HashMap<Box<[u8]>, u32>,
+}
+
+/// The tree of the paths of an archive: the root (`ROOT`) and every path the archive names or implies.
+#[derive(Debug)]
+struct Tree {
+    nodes: Vec<TreeNode>,
+}
+
+impl Tree {
+    fn new() -> Tree {
+        Tree { nodes: vec![TreeNode { parent: ROOT, name: Box::default(), node: Node::Dir, children: HashMap::new() }] }
+    }
+
+    fn child(&self, at: u32, name: &[u8]) -> Option<u32> {
+        self.nodes[at as usize].children.get(name).copied()
+    }
+
+    fn node(&self, at: u32) -> Node {
+        self.nodes[at as usize].node
+    }
+
+    fn add(&mut self, parent: u32, name: &[u8], node: Node) -> u32 {
+        let id = u32::try_from(self.nodes.len()).expect("fewer nodes than copy_max_entries");
+        self.nodes.push(TreeNode { parent, name: name.into(), node, children: HashMap::new() });
+        self.nodes[parent as usize].children.insert(name.into(), id);
+        id
+    }
+
+    /// The nodes from the root (left out) down to `at` (included).
+    fn chain(&self, mut at: u32) -> Vec<u32> {
+        let mut out = Vec::new();
+        while at != ROOT {
+            out.push(at);
+            at = self.nodes[at as usize].parent;
+        }
+        out.reverse();
+        out
+    }
+
+    /// The path of `at` as a refusal shows it.
+    fn shown(&self, at: u32) -> String {
+        let names: Vec<&[u8]> = self.chain(at).iter().map(|n| &*self.nodes[*n as usize].name).collect();
+        shown(&names.join(&b'/'))
+    }
+}
+
 /// The entries of an archive, every one checked, in the order they are written.
 #[derive(Debug)]
 pub struct Plan {
+    tree: Tree,
     entries: Vec<Entry>,
     /// The entries written, implied directories included.
     pub entries_count: u64,
@@ -282,7 +357,7 @@ fn kind_of(typeflag: u8, sparse: bool) -> &'static str {
 }
 
 /// The parts of an entry's path: why it is refused, or its names with each `.` left out (an empty list is the root).
-fn parts_of(path: &[u8], dir: bool) -> Result<Vec<Vec<u8>>, String> {
+fn parts_of(path: &[u8], dir: bool) -> Result<Vec<&[u8]>, String> {
     if path.is_empty() {
         return Err("the path is empty".to_owned());
     }
@@ -303,7 +378,7 @@ fn parts_of(path: &[u8], dir: bool) -> Result<Vec<Vec<u8>>, String> {
             b".." => return Err("the path has a .. part".to_owned()),
             b"." => {}
             name if name.len() > MAX_NAME_BYTES => return Err(format!("a name of the path is longer than {MAX_NAME_BYTES} bytes")),
-            name => parts.push(name.to_vec()),
+            name => parts.push(name),
         }
     }
     Ok(parts)
@@ -326,22 +401,46 @@ fn target_text(target: &[u8], what: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The walk of a symbolic link's target from the directory that holds the link: `Err` when it goes above the root, or
-/// (with `links`) up from another symbolic link of the archive, where the real walk would go up from the link's target.
-fn walk_target(parent: &[Vec<u8>], target: &[u8], links: Option<&HashMap<Vec<Vec<u8>>, Node>>) -> Result<(), String> {
-    let mut at: Vec<Vec<u8>> = parent.to_vec();
+/// The lexical walk of a symbolic link's target from the directory that holds the link, `depth` names below the root:
+/// `Err` when it goes above the root.
+fn walk_target(depth: usize, target: &[u8]) -> Result<(), String> {
+    let mut depth = depth;
+    for part in target.split(|b| *b == b'/') {
+        match part {
+            b"" | b"." => {}
+            b".." => depth = depth.checked_sub(1).ok_or_else(|| "the target of the symbolic link leaves the tree".to_owned())?,
+            _ => depth += 1,
+        }
+    }
+    Ok(())
+}
+
+/// The walk of a symbolic link's target through the tree of the whole archive, from the directory `parent` that holds
+/// the link: `Err` when it goes above the root, or goes up (`..`) after it passed a symbolic link of the archive, where
+/// the real walk would go up from that link's target and not from the name.
+fn walk_target_in(tree: &Tree, parent: u32, target: &[u8]) -> Result<(), String> {
+    // the nodes from the root to where the walk is; None below a name the archive does not hold
+    let mut at: Vec<Option<u32>> = std::iter::once(Some(ROOT)).chain(tree.chain(parent).into_iter().map(Some)).collect();
+    let mut through: Option<u32> = None;
     for part in target.split(|b| *b == b'/') {
         match part {
             b"" | b"." => {}
             b".." => {
-                if links.is_some_and(|l| !at.is_empty() && l.get(&at) == Some(&Node::Symlink)) {
-                    return Err(format!("the target of the symbolic link goes up (..) from the symbolic link {:?} of the archive: through a link it can leave the tree", shown(&at.join(&b'/'))));
+                if let Some(link) = through {
+                    return Err(format!("the target of the symbolic link goes up (..) after the symbolic link {:?} of the archive: through a link it can leave the tree", tree.shown(link)));
                 }
-                if at.pop().is_none() {
+                if at.len() == 1 {
                     return Err("the target of the symbolic link leaves the tree".to_owned());
                 }
+                at.pop();
             }
-            name => at.push(name.to_vec()),
+            name => {
+                let next = at.last().copied().flatten().and_then(|n| tree.child(n, name));
+                if let Some(n) = next.filter(|n| tree.node(*n) == Node::Symlink) {
+                    through.get_or_insert(n);
+                }
+                at.push(next);
+            }
         }
     }
     Ok(())
@@ -349,10 +448,11 @@ fn walk_target(parent: &[Vec<u8>], target: &[u8], links: Option<&HashMap<Vec<Vec
 
 struct Planner<'r> {
     rules: &'r CopyRules,
-    seen: HashMap<Vec<Vec<u8>>, Node>,
+    tree: Tree,
     entries: Vec<Entry>,
-    /// The symbolic links in archive order, with their shown path: their targets are walked again once every link is known.
-    links: Vec<(Vec<Vec<u8>>, Vec<u8>, String)>,
+    /// The symbolic links in archive order (their node, target and shown path): their targets are walked again once
+    /// every link is known.
+    links: Vec<(u32, Vec<u8>, String)>,
     count: u64,
     bytes: u64,
 }
@@ -385,46 +485,58 @@ impl Planner<'_> {
             _ => {}
         }
         let parts = parts_of(name, kind == "directory").map_err(refuse)?;
+        if parts.len() > MAX_DEPTH {
+            return Err(Refusal::TooDeep { entry: entry.clone() });
+        }
         if kind != "file" && data.1 > 0 {
             return Err(refuse(format!("an entry of the type {kind} declares {} bytes of data", data.1)));
         }
-        if parts.is_empty() {
+        let Some((last, dirs)) = parts.split_last() else {
             // `./`: the root itself
             return if kind == "directory" { Ok(()) } else { Err(refuse("the path names the root of the archive".to_owned())) };
-        }
-        for i in 1..parts.len() {
-            match self.seen.get(&parts[..i]) {
-                Some(Node::Symlink | Node::Hardlink(_)) => return Err(refuse(format!("the path passes through the link {:?} written earlier: no entry is written through a link", shown(&parts[..i].join(&b'/'))))),
-                Some(Node::File(_)) => return Err(refuse(format!("the path passes through the file {:?} of the archive", shown(&parts[..i].join(&b'/'))))),
-                _ => {}
+        };
+        // the directories it passes through: none may be a link or a file of the archive
+        let mut at = ROOT;
+        let mut missing = dirs.len();
+        for (i, part) in dirs.iter().enumerate() {
+            match self.tree.child(at, part) {
+                Some(n) => match self.tree.node(n) {
+                    Node::Symlink | Node::Hardlink(_) => return Err(refuse(format!("the path passes through the link {:?} written earlier: no entry is written through a link", self.tree.shown(n)))),
+                    Node::File(_) => return Err(refuse(format!("the path passes through the file {:?} of the archive", self.tree.shown(n)))),
+                    _ => at = n,
+                },
+                None => {
+                    missing = i;
+                    break;
+                }
             }
         }
-        match self.seen.get(&parts) {
-            Some(Node::Implied) if kind == "directory" => {
-                // a directory a path before it implied: it is written already
-                self.seen.insert(parts, Node::Dir);
-                return Ok(());
+        if missing == dirs.len() {
+            if let Some(n) = self.tree.child(at, last) {
+                if self.tree.node(n) == Node::Implied && kind == "directory" {
+                    // a directory a path before it implied: it is written already
+                    self.tree.nodes[n as usize].node = Node::Dir;
+                    return Ok(());
+                }
+                return Err(refuse("the path is in the archive twice".to_owned()));
             }
-            Some(_) => return Err(refuse("the path is in the archive twice".to_owned())),
-            None => {}
         }
         let (node, planned) = match kind {
             "file" => {
                 let mode = number(&h[100..108]).ok_or_else(|| refuse("its mode cannot be read".to_owned()))?;
                 self.add_bytes(data.1 as u64)?;
-                (Node::File(data.1 as u64), Kind::File { at: data.0, len: data.1, exec: mode & 0o100 != 0 })
+                (Node::File(data.1 as u64), Kind::File { at: data.0, len: data.1, exec: mode & 0o111 != 0 })
             }
             "directory" => (Node::Dir, Kind::Dir),
             "symlink" => {
                 target_text(link, "symbolic link").map_err(refuse)?;
-                walk_target(&parts[..parts.len() - 1], link, None).map_err(refuse)?;
-                self.links.push((parts.clone(), link.to_vec(), entry.clone()));
+                walk_target(dirs.len(), link).map_err(refuse)?;
                 (Node::Symlink, Kind::Symlink(link.to_vec()))
             }
             _ => {
-                // a hard link: its target is a path of the archive, from its root
+                // a hard link: its target is a path of the archive, from its root, through no link
                 target_text(link, "hard link").map_err(refuse)?;
-                let mut target: Vec<Vec<u8>> = Vec::new();
+                let mut target: Vec<u32> = Vec::new();
                 for part in link.split(|b| *b == b'/') {
                     match part {
                         b"" | b"." => {}
@@ -433,38 +545,43 @@ impl Planner<'_> {
                                 return Err(refuse("the target of the hard link leaves the tree".to_owned()));
                             }
                         }
-                        name => target.push(name.to_vec()),
+                        name => match self.tree.child(target.last().copied().unwrap_or(ROOT), name) {
+                            Some(n) => target.push(n),
+                            None => return Err(refuse("the target of the hard link is no earlier entry of the archive".to_owned())),
+                        },
                     }
                 }
-                let size = match self.seen.get(&target) {
-                    Some(Node::File(n) | Node::Hardlink(n)) => *n,
-                    Some(_) => return Err(refuse("the target of the hard link is no regular file of the archive".to_owned())),
-                    None => return Err(refuse("the target of the hard link is no earlier entry of the archive".to_owned())),
+                let Some(&target) = target.last() else { return Err(refuse("the target of the hard link is the root of the archive".to_owned())) };
+                let size = match self.tree.node(target) {
+                    Node::File(n) | Node::Hardlink(n) => n,
+                    _ => return Err(refuse("the target of the hard link is no regular file of the archive".to_owned())),
                 };
                 self.add_bytes(size)?;
                 (Node::Hardlink(size), Kind::Hardlink(target))
             }
         };
-        for i in 1..parts.len() {
-            if !self.seen.contains_key(&parts[..i]) {
-                self.seen.insert(parts[..i].to_vec(), Node::Implied);
-                self.entries.push(Entry { parts: parts[..i].to_vec(), kind: Kind::Dir });
-                self.count += 1;
-            }
+        for part in &dirs[missing..] {
+            at = self.tree.add(at, part, Node::Implied);
+            self.entries.push(Entry { node: at, kind: Kind::Dir });
+            self.count += 1;
         }
         self.count += 1;
         self.over_entries()?;
-        self.seen.insert(parts.clone(), node);
-        self.entries.push(Entry { parts, kind: planned });
+        let n = self.tree.add(at, last, node);
+        if node == Node::Symlink {
+            self.links.push((n, link.to_vec(), entry.clone()));
+        }
+        self.entries.push(Entry { node: n, kind: planned });
         Ok(())
     }
 
     /// The walk of every symbolic link's target again, now that every link of the archive is known.
     fn finish(self) -> Result<Plan, Refusal> {
-        for (parts, target, entry) in &self.links {
-            walk_target(&parts[..parts.len() - 1], target, Some(&self.seen)).map_err(|why| Refusal::Entry { entry: entry.clone(), kind: "symlink", why })?;
+        for (n, target, entry) in &self.links {
+            let parent = self.tree.nodes[*n as usize].parent;
+            walk_target_in(&self.tree, parent, target).map_err(|why| Refusal::Entry { entry: entry.clone(), kind: "symlink", why })?;
         }
-        Ok(Plan { entries: self.entries, entries_count: self.count, bytes: self.bytes })
+        Ok(Plan { tree: self.tree, entries: self.entries, entries_count: self.count, bytes: self.bytes })
     }
 }
 
@@ -479,7 +596,7 @@ pub fn plan(body: &[u8], rules: &CopyRules) -> Result<Plan, Refusal> {
     if body.len() < BLOCK {
         return Err(Refusal::NotTar(format!("the body is {} bytes, shorter than one 512-byte block", body.len())));
     }
-    let mut p = Planner { rules, seen: HashMap::new(), entries: Vec::new(), links: Vec::new(), count: 0, bytes: 0 };
+    let mut p = Planner { rules, tree: Tree::new(), entries: Vec::new(), links: Vec::new(), count: 0, bytes: 0 };
     let mut pending = Pending::default();
     let mut at = 0usize;
     loop {
@@ -591,21 +708,44 @@ fn open_dir_at(dir: &File, name: &[u8]) -> Result<File, String> {
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 
-/// The directory at `parts` below `root`, opened one name at a time, none of them followed when it is a link.
-fn walk(root: &File, parts: &[Vec<u8>]) -> Result<File, String> {
-    let mut dir = root.try_clone().map_err(|e| format!("the tree: {e}"))?;
-    for part in parts {
-        dir = open_dir_at(&dir, part)?;
+/// The open directories of the write, from the root down: each node with its descriptor, one per level.
+struct Open<'a> {
+    root: &'a File,
+    dirs: Vec<(u32, File)>,
+}
+
+impl Open<'_> {
+    /// The deepest open directory of the first `keep` levels.
+    fn at(&self, keep: usize) -> &File {
+        if keep == 0 { self.root } else { &self.dirs[keep - 1].1 }
     }
-    Ok(dir)
+
+    /// How many levels of `chain` (nodes from the root down) are open already.
+    fn common(&self, chain: &[u32]) -> usize {
+        self.dirs.iter().zip(chain).take_while(|((n, _), c)| n == *c).count()
+    }
+
+    /// Opens the directory at the end of `chain`: the levels open already are kept, the others below them are opened one
+    /// name at a time, none of them followed when it is a link.
+    fn to(&mut self, tree: &Tree, chain: &[u32]) -> Result<(), String> {
+        let keep = self.common(chain);
+        self.dirs.truncate(keep);
+        for n in &chain[keep..] {
+            let next = open_dir_at(self.at(self.dirs.len()), &tree.nodes[*n as usize].name)?;
+            self.dirs.push((*n, next));
+        }
+        Ok(())
+    }
 }
 
 fn set_mode(file: &File, mode: u32) -> Result<(), String> {
     file.set_permissions(std::fs::Permissions::from_mode(mode)).map_err(|e| format!("a mode: {e}"))
 }
 
-fn write_entry(root: &File, dir: &File, entry: &Entry, body: &[u8]) -> Result<(), String> {
-    let name = entry.parts.last().expect("an entry has a name");
+/// Writes `entry` into the deepest directory of `open`, which holds it.
+fn write_entry(tree: &Tree, open: &Open, entry: &Entry, body: &[u8]) -> Result<(), String> {
+    let dir = open.at(open.dirs.len());
+    let name = &*tree.nodes[entry.node as usize].name;
     let c = c_name(name)?;
     match &entry.kind {
         Kind::Dir => {
@@ -635,9 +775,16 @@ fn write_entry(root: &File, dir: &File, entry: &Entry, body: &[u8]) -> Result<()
             Ok(())
         }
         Kind::Hardlink(target) => {
-            let (leaf, parent) = target.split_last().expect("a hard link's target has a name");
-            let from = walk(root, parent)?;
-            let t = c_name(leaf)?;
+            // the target's directory: from the deepest level it shares with the open ones, one name at a time
+            let chain = tree.chain(tree.nodes[*target as usize].parent);
+            let keep = open.common(&chain);
+            let mut from: Option<File> = None;
+            for n in &chain[keep..] {
+                let next = open_dir_at(from.as_ref().unwrap_or_else(|| open.at(keep)), &tree.nodes[*n as usize].name)?;
+                from = Some(next);
+            }
+            let from = from.as_ref().unwrap_or_else(|| open.at(keep));
+            let t = c_name(&tree.nodes[*target as usize].name)?;
             // SAFETY: linkat with descriptors the caller owns and NUL-terminated names; flags 0 follows no link.
             if unsafe { libc::linkat(from.as_raw_fd(), t.as_ptr(), dir.as_raw_fd(), c.as_ptr(), 0) } != 0 {
                 return Err(os_error("link", name));
@@ -647,17 +794,14 @@ fn write_entry(root: &File, dir: &File, entry: &Entry, body: &[u8]) -> Result<()
     }
 }
 
-/// Writes the planned entries into the empty directory `tree`.
+/// Writes the planned entries into the empty directory `tree`, holding one descriptor per level of the entry it writes.
 fn write(plan: &Plan, body: &[u8], tree: &Path) -> Result<(), String> {
     let root = File::open(tree).map_err(|e| format!("the tree: {e}"))?;
-    let mut parent: Option<(Vec<Vec<u8>>, File)> = None;
+    let mut open = Open { root: &root, dirs: Vec::new() };
     for entry in &plan.entries {
-        let at = &entry.parts[..entry.parts.len() - 1];
-        if parent.as_ref().is_none_or(|(p, _)| p.as_slice() != at) {
-            parent = Some((at.to_vec(), walk(&root, at)?));
-        }
-        let dir = &parent.as_ref().expect("opened above").1;
-        write_entry(&root, dir, entry, body)?;
+        let chain = plan.tree.chain(plan.tree.nodes[entry.node as usize].parent);
+        open.to(&plan.tree, &chain)?;
+        write_entry(&plan.tree, &open, entry, body)?;
     }
     Ok(())
 }
@@ -725,9 +869,12 @@ pub fn set_aside(contexts: &Path, id: &str) -> Option<PathBuf> {
     std::fs::rename(contexts.join(id), &gone).ok().map(|()| gone)
 }
 
-/// Removes the upload `id`, if it is there.
-pub fn remove(contexts: &Path, id: &str) {
-    if let Some(gone) = set_aside(contexts, id) {
-        let _ = std::fs::remove_dir_all(gone);
+/// Removes what an upload left at `path` (set aside, or a leftover): `Err` names what failed, and `path` is still there
+/// to be removed again. The removal holds one descriptor per level of the tree, at most [`MAX_DEPTH`] and a few more.
+pub fn discard(path: &Path) -> Result<(), String> {
+    match std::fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
     }
 }
