@@ -54,8 +54,10 @@ pub const MEDIA_TYPE: &str = "application/x-tar";
 pub const MAX_PATH_BYTES: usize = 4096;
 /// The longest name (one part of a path), in bytes: the file system's own bound.
 pub const MAX_NAME_BYTES: usize = 255;
-/// The most names of an entry's path (`context-path-too-deep`): it bounds the descriptors the write and the removal of an
-/// upload hold, one per level, well under a service's common limit of 1024.
+/// The most names of an entry's path (`context-path-too-deep`). The write of an upload ([`keep`]) and the removal of
+/// anything under `contexts/` hold one descriptor per level of the tree, so at most this many and a few more; every one
+/// of them runs under the one lock of the process ([`walks`]), so at most one such walk holds descriptors at a time, well
+/// under a service's common limit of 1024.
 pub const MAX_DEPTH: usize = 256;
 /// How long an upload no run took is kept, in milliseconds of the daemon's clock.
 pub const LIFETIME_MILLIS: i64 = 60 * 60 * 1000;
@@ -813,9 +815,10 @@ pub fn private_dir(path: &Path) -> std::io::Result<()> {
 }
 
 /// Keeps the planned upload as `contexts/<id>/`: written into `contexts/.upload-<id>/` first and renamed once every entry
-/// and the instant it was made (`made_millis`) are written, so a failure leaves nothing.
+/// and the instant it was made (`made_millis`) are written, so a failure leaves no upload: what it wrote stays under
+/// [`uploading`] for the caller to remove. The caller holds [`walks`].
 pub fn keep(plan: &Plan, body: &[u8], contexts: &Path, id: &str, made_millis: i64) -> Result<(), Refusal> {
-    let tmp = contexts.join(format!("{UPLOADING}{id}"));
+    let tmp = uploading(contexts, id);
     let kept = (|| -> Result<(), String> {
         std::fs::DirBuilder::new().mode(0o700).create(&tmp).map_err(|e| format!("the upload's directory: {e}"))?;
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o700)).map_err(|e| format!("the upload's directory: {e}"))?;
@@ -828,10 +831,20 @@ pub fn keep(plan: &Plan, body: &[u8], contexts: &Path, id: &str, made_millis: i6
         writeln!(made, "{made_millis}").map_err(|e| format!("the upload's instant: {e}"))?;
         std::fs::rename(&tmp, contexts.join(id)).map_err(|e| format!("the upload's directory: {e}"))
     })();
-    if kept.is_err() {
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
     kept.map_err(Refusal::Failed)
+}
+
+/// The directory [`keep`] writes the upload `id` into before it renames it: what a failed write leaves there is the
+/// caller's to remove (`Daemon::discard`).
+pub fn uploading(contexts: &Path, id: &str) -> PathBuf {
+    contexts.join(format!("{UPLOADING}{id}"))
+}
+
+/// The lock of every walk that holds a descriptor per level under `contexts/`: the write of an upload ([`keep`]) and every
+/// removal. One for the process, so the uploads and removals of every daemon in it take turns.
+pub fn walks() -> std::sync::MutexGuard<'static, ()> {
+    static WALKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    WALKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The instant the upload at `dir` was made, in milliseconds of the daemon's clock; none when it cannot be read.
@@ -854,7 +867,8 @@ pub fn tree_of(dir: &Path) -> Option<PathBuf> {
     std::fs::symlink_metadata(&tree).ok().filter(|m| m.is_dir()).map(|_| tree)
 }
 
-/// Whether `name` under `contexts/` is a leftover of an upload that was being written or removed when the daemon stopped.
+/// Whether `name` under `contexts/` is a leftover: what a write or a removal left that failed or ran when the daemon
+/// stopped. Read under [`walks`], no write or removal is running, so every such name is one.
 pub fn is_leftover(name: &str) -> bool {
     name.starts_with(UPLOADING) || name.starts_with(GONE)
 }
@@ -870,7 +884,8 @@ pub fn set_aside(contexts: &Path, id: &str) -> Option<PathBuf> {
 }
 
 /// Removes what an upload left at `path` (set aside, or a leftover): `Err` names what failed, and `path` is still there
-/// to be removed again. The removal holds one descriptor per level of the tree, at most [`MAX_DEPTH`] and a few more.
+/// to be removed again. The removal holds one descriptor per level of the tree, at most [`MAX_DEPTH`] and a few more;
+/// the caller holds [`walks`].
 pub fn discard(path: &Path) -> Result<(), String> {
     match std::fs::remove_dir_all(path) {
         Ok(()) => Ok(()),

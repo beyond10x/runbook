@@ -587,9 +587,11 @@ both is refused `400` `context-given-twice` before anything is written. After `c
 An upload is taken by one run. The run copies it into its workspace as it copies a `context_path` (above), and the
 daemon removes the upload after the copy, whether the copy was made or failed. A run cancelled or ended before its
 copy leaves no upload behind. An upload no run took is removed one hour after it was made, by the daemon's clock. The
-sweep runs at each upload and at each start (after the runs the start ended); at a start it also removes what an
-upload or a removal left when the daemon stopped. A removal that fails is said on standard error and tried again by
-the next sweep. An upload a live run took is kept across a restart until its copy.
+sweep runs at each upload and at each start (after the runs the start ended), and also removes what a failed write
+or removal left, or one that ran when the daemon stopped. A removal that fails is said on standard error and tried
+again by the next sweep. The write of an upload and every removal take one lock of the process in turn, so at most one
+of them holds its descriptors (one per level of the tree, at most 256 and a few more) at a time. An upload a live run
+took is kept across a restart until its copy.
 A submit that repeats an `idempotency_key` is not asked about its `context_id`: it answers `already-submitted`. The
 `runs` views and the `run` view name a run's `context_id`.
 
