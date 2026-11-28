@@ -171,6 +171,12 @@
   through the API left a commit with GitHub as committer on `main`, and the bot's push of every range
   holding it was refused ("branch authority missing or ambiguous": the repository has no ruleset
   `b10x-bot-branch-authority`).
+- Commits of another branch (an adversary's or a reviewer's failing cases) come in with
+  `b10x-gates bot -- merge --no-ff -F <message file> <branch>`, never with `git cherry-pick`, `rebase` or `am`:
+  those keep the bot as author and set the local Git user as committer, and `b10x-gates check` then refuses the range
+  ("common checks failed", no detail printed). The bot wrapper refuses `cherry-pick` and names the merge.
+  Before a push, `git log --format='%h %ae %ce' origin/main..HEAD` shows only the bot (2026-11-28: six cherry-picked
+  commits of one integration branch were refused).
 - No attribution lines. Every commit has a subject and a body.
 - Common Gates: hooks with `b10x-gates --repository beyond10x/runbook --policy ../gates-policy/policy.json
   install`; before a push, `b10x-gates --repository beyond10x/runbook check --receipt <file>`. CI runs
