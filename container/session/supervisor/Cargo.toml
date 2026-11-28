@@ -8,14 +8,17 @@ autotests = false
 [[bin]]
 name = "session-supervisor"
 path = "src/main.rs"
+test = false
 
 [[bin]]
 name = "session-stub-model"
 path = "src/bin/session-stub-model.rs"
+test = false
 
 [[bin]]
 name = "session-harness-standin"
 path = "src/bin/session-harness-standin.rs"
+test = false
 
 [[test]]
 name = "main"

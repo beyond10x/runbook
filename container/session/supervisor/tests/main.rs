@@ -15,7 +15,9 @@ pub const FIXED_COMPLETION: &str = "the fixed completion of session-stub-model";
 
 /// A fresh directory of the case `name` under the target directory of the tests.
 pub fn scratch(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("session").join(name);
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("session")
+        .join(name);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("remove {}: {e}", dir.display()));
     }
@@ -33,20 +35,31 @@ pub struct Stub {
 impl Stub {
     pub fn start(record: Option<PathBuf>) -> Stub {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_session-stub-model"));
-        cmd.args(["--port", "0"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+        cmd.args(["--port", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit());
         if let Some(r) = &record {
             cmd.arg("--record").arg(r);
         }
         let mut child = cmd.spawn().expect("start session-stub-model");
         let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
         let port = line
             .trim()
             .rsplit(':')
             .next()
             .and_then(|p| p.parse().ok())
-            .unwrap_or_else(|| panic!("session-stub-model printed no `listening <host>:<port>` line: {line:?}"));
-        Stub { child, port, record }
+            .unwrap_or_else(|| {
+                panic!("session-stub-model printed no `listening <host>:<port>` line: {line:?}")
+            });
+        Stub {
+            child,
+            port,
+            record,
+        }
     }
 
     pub fn base_url(&self) -> String {
@@ -55,9 +68,14 @@ impl Stub {
 
     /// The requests the stub recorded, one JSON object each.
     pub fn recorded(&self) -> Vec<serde_json::Value> {
-        let path = self.record.as_ref().expect("the stub was started with --record");
+        let path = self
+            .record
+            .as_ref()
+            .expect("the stub was started with --record");
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        text.lines().map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("record line {l:?}: {e}"))).collect()
+        text.lines()
+            .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("record line {l:?}: {e}")))
+            .collect()
     }
 }
 
@@ -71,7 +89,11 @@ impl Drop for Stub {
 /// A loopback port nothing listens on: one the kernel gave a listener that is closed again, checked to refuse.
 pub fn refusing_port() -> u16 {
     for _ in 0..20 {
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
         if std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
             return port;
         }

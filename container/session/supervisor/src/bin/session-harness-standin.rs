@@ -25,7 +25,11 @@ fn main() {
     if let Some(path) = std::env::var_os("STANDIN_RECORD") {
         let env: serde_json::Map<String, serde_json::Value> = SEEN
             .iter()
-            .filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), serde_json::Value::String(v))))
+            .filter_map(|k| {
+                std::env::var(k)
+                    .ok()
+                    .map(|v| ((*k).to_owned(), serde_json::Value::String(v)))
+            })
             .collect();
         let line = serde_json::json!({
             "args": std::env::args().skip(1).collect::<Vec<_>>(),
@@ -33,17 +37,27 @@ fn main() {
             "cwd": std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default(),
             "env": env,
         });
-        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("open STANDIN_RECORD");
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("open STANDIN_RECORD");
         writeln!(file, "{line}").expect("write STANDIN_RECORD");
     }
     if std::env::var_os("STANDIN_PLAIN").is_some() {
         println!("a line that is no JSON");
     } else if let Ok(result) = std::env::var("STANDIN_RESULT") {
-        println!("{}", serde_json::json!({"type": "result", "subtype": "success", "is_error": false, "result": result}));
+        println!(
+            "{}",
+            serde_json::json!({"type": "result", "subtype": "success", "is_error": false, "result": result})
+        );
     }
     if std::env::var_os("STANDIN_ABORT").is_some() {
         std::process::abort();
     }
-    let code = std::env::var("STANDIN_EXIT").ok().and_then(|c| c.parse().ok()).unwrap_or(0);
+    let code = std::env::var("STANDIN_EXIT")
+        .ok()
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0);
     std::process::exit(code);
 }
