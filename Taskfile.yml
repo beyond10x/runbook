@@ -7,7 +7,7 @@ tasks:
       - aep plan artifact validate
 
   check:
-    desc: "Build, test and lint driver, watch, goals and runbook: the test steps of the driver, of runbook and of ui/ and check:steps (the steps that need no result of a test step), side by side; then the protocol checks (fast lane), bindings and fixture cases. check-protocols.sh and evaluate-cases.sh write protocol/compiled/ by a redirection, which cuts a file to nothing before it is written again, and tests of the driver and of runbook and the servers the UI specs start read those files: the writers start when the readers have ended."
+    desc: "Build, test and lint driver, watch, goals, runbook and container/session/supervisor: the test steps of the driver, of runbook and of ui/ and check:steps (the steps that need no result of a test step), side by side; then the protocol checks (fast lane), bindings and fixture cases. check-protocols.sh and evaluate-cases.sh write protocol/compiled/ by a redirection, which cuts a file to nothing before it is written again, and tests of the driver and of runbook and the servers the UI specs start read those files: the writers start when the readers have ended."
     deps:
       - test:driver
       - test:runbook
@@ -19,7 +19,7 @@ tasks:
       - scripts/evaluate-cases.sh
 
   check:steps:
-    desc: "The steps of task check that need no result of a test step and write nothing a test reads, one after another, beside the test steps: the CI change classifier, the ESS specification and its generated output, the cycles suite, the unreferenced files, the names a change adds, build and clippy (warnings denied) of driver, watch, goals and runbook, the tests of watch and goals, and the planning store."
+    desc: "The steps of task check that need no result of a test step and write nothing a test reads, one after another, beside the test steps: the CI change classifier, the ESS specification and its generated output, the cycles suite, the unreferenced files, the names a change adds, build and clippy (warnings denied) of driver, watch, goals, runbook and container/session/supervisor, the tests of watch, goals and container/session/supervisor, and the planning store."
     cmds:
       - task: check:ci-paths
       - task: check:ess-generated
@@ -32,14 +32,14 @@ tasks:
       - task: plan
 
   check:crates:lint:
-    desc: "Build and clippy (warnings denied) of driver, watch, goals and runbook, one after another (part of check:steps)."
+    desc: "Build and clippy (warnings denied) of driver, watch, goals, runbook and container/session/supervisor, one after another (part of check:steps)."
     cmds:
-      - '{ for c in driver watch goals runbook; do (cd "$c" && cargo build --locked && cargo clippy --locked --all-targets -- -D warnings) || exit 1; done; } >> /dev/stdout 2>> /dev/stderr'
+      - '{ for c in driver watch goals runbook container/session/supervisor; do (cd "$c" && cargo build --locked && cargo clippy --locked --all-targets -- -D warnings) || exit 1; done; } >> /dev/stdout 2>> /dev/stderr'
 
   check:crates:test:
-    desc: "The tests of watch and goals with cargo-nextest (part of check:steps)."
+    desc: "The tests of watch, goals and container/session/supervisor with cargo-nextest (part of check:steps). The forge runs none of these: its test steps are test:runbook and test:driver, and these run in the local gate only."
     cmds:
-      - '{ for c in watch goals; do (cd "$c" && cargo nextest run --locked --color never) || exit 1; done; } >> /dev/stdout 2>> /dev/stderr'
+      - '{ for c in watch goals container/session/supervisor; do (cd "$c" && cargo nextest run --locked --color never) || exit 1; done; } >> /dev/stdout 2>> /dev/stderr'
 
   test:ui:
     silent: true
@@ -156,6 +156,34 @@ tasks:
       - mkdir -p runbook/target/install-slow
       - scripts/install.sh --prefix "$PWD/runbook/target/install-slow"
       - cd runbook && RUNBOOK_INSTALLED_PREFIX="$PWD/target/install-slow" cargo test --locked --test cli install::slow -- --ignored
+
+  test:session-image:
+    silent: true
+    dir: container/session/supervisor
+    desc: "Slow lane of container/session/, not part of `task check` and not on the forge: builds session-supervisor for <arch>-unknown-linux-musl with `--release` (the rustup target must be installed), builds the image of container/session/Dockerfile from a context that holds only that binary, tags it `session-supervisor:<crate version>-<short commit>` (`-dirty` for a tree with uncommitted changes), then runs the `#[ignore]`d checks of container/session/supervisor/tests/image.rs against it (`SESSION_IMAGE`, cargo-nextest, 60 s a test): (a) a brief and the stub model end succeeded, (b) a refused model address, a missing and an empty brief, the token of a token file at the stub and nowhere else, (c) no credential in the image or a layer, (d) a read-only root with only the README's writable paths, the numeric user, the pinned Claude Code. Prints the image tag and the commit. Needs docker and a network fetch at build time (the base image, the npm package of Claude Code); the checks make no model call (the stub on loopback, `--network host`). Nothing is pushed. Run it as `slot --timeout 30m task test:session-image` in the background: docker and the checks must run on the host that built the image, and the job of the pool runs all of it on one host."
+    env:
+      SLOT_TIMEOUT: 30m
+    cmds:
+      - |
+        {
+        set -eu
+        musl=$(uname -m)-unknown-linux-musl
+        cargo build --locked --release --target "$musl" --bin session-supervisor
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+        commit=$(git rev-parse HEAD)
+        dirty=""
+        if [ -n "$(git status --porcelain)" ]; then dirty=-dirty; fi
+        tag="session-supervisor:$version-$(git rev-parse --short=8 HEAD)$dirty"
+        ctx=target/image-context
+        rm -rf "$ctx"
+        mkdir -p "$ctx"
+        cp "target/$musl/release/session-supervisor" "$ctx/session-supervisor"
+        docker build --progress plain --file ../Dockerfile --build-arg "REVISION=$commit$dirty" --build-arg "SUPERVISOR_VERSION=$version" --tag "$tag" "$ctx"
+        echo "image $tag built from commit $commit$dirty"
+        SESSION_IMAGE=$tag cargo nextest run --locked --color never --run-ignored only --success-output final -E 'test(image::)'
+        echo "image $tag"
+        echo "commit $commit$dirty"
+        } >> /dev/stdout 2>> /dev/stderr
 
   deps:driver-aep:
     silent: true
@@ -445,7 +473,7 @@ tasks:
           tar -xzf "$dir/task.tar.gz" -C "$dir" task
         fi
         sb=$root/target/task-output
-        mkdir -p "$sb/bin" "$sb/driver/target" "$sb/runbook/target" "$sb/watch" "$sb/goals" "$sb/ui/node_modules" "$sb/scripts/host-tool-traps"
+        mkdir -p "$sb/bin" "$sb/driver/target" "$sb/runbook/target" "$sb/watch" "$sb/goals" "$sb/container/session/supervisor" "$sb/ui/node_modules" "$sb/scripts/host-tool-traps"
         cp Taskfile.yml "$sb/Taskfile.yml"
         cat > "$sb/bin/cargo" <<'STUB'
         #!/bin/sh
@@ -528,9 +556,9 @@ tasks:
             want "$out" '^stub ui end$' 1 "last runner line"
             want "$out" '^stub links$' 1 "link check" ;;
           check:crates:lint)
-            want "$out" '^stub (driver|watch|goals|runbook) cargo (build|clippy)$' 8 "build and clippy lines" ;;
+            want "$out" '^stub (driver|watch|goals|runbook|supervisor) cargo (build|clippy)$' 10 "build and clippy lines" ;;
           check:crates:test)
-            want "$out" '^stub (watch|goals) [0-9]+$' 1000 "runner lines" ;;
+            want "$out" '^stub (watch|goals|supervisor) [0-9]+$' 1500 "runner lines" ;;
           esac
           verdict "forge way, go-task $pin, CI set, $t: every line arrives" "$out" "$sb/forge-$t.err"
         done
