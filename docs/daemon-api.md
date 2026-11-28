@@ -165,10 +165,10 @@ Every view is a `GET` to `/daemon/views/<name>`, its parameters in the query.
 | `products` | `run_id` | one row: the files the run wrote under its `work/` directory (`files`, each `path`, `size`, `modified_at`), `hidden`, `left_out` and `cut` (below) |
 | `product` | `run_id`, `path` | one row: one file of the run's `work/` directory, its text up to 1 MiB (below) |
 | `cases` | `run_id` | the case tree of the run, a row per case: `case_id`, `parent`, `name`, `protocol`, `case_state`, `outcome` (below) |
-| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route with a wake cap or a pod price the day's wake and pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
+| `routes` | none | the model routes the daemon declares, in order of name: `route`, `gateway` (its name), `alias`, `kind`, `wires`, `status`, `phase` when the gateway gave one, `max_model_len` and `tool_calling` when `/v1/models` gave them, `start_wait_seconds` when the daemon's file declares it (a route of any kind), `read_at`, for a managed route with a wake cap `wake_on_submit` and the day's wake figures, for one with a pod price the day's pod figures, and for every route the figures of its daily caps (below, "The day's figures of a route") |
 | `delegation-result` | `run_id` | one row: what a delegation's run has come to, its result text and its calls (below, "A delegation") |
 | `run-metrics` | `run_id` | one row: what the run took, its times, a row per step and the totals of its model calls, tokens and cost (below, "The metrics of a run") |
-| `catalog` | none | one row: the declared routes with their prices, the runbooks with their purpose, inputs and the admission of their route entries, and the terms of a delegation (below, "The catalog") |
+| `catalog` | none | one row: the declared routes with their prices, the declared gateways by name with their addresses (`gateways`), the runbooks with their purpose, inputs and the admission of their route entries, and the terms of a delegation (below, "The catalog") |
 
 The view `runbooks` is the list a `submit-run` is checked against: every row names a runbook the
 command accepts (`no-runbook` is its refusal for any other name). Under `--runtime loom` the rows are
@@ -450,6 +450,7 @@ journal when the view is asked, by the functions the cap of a wake reads (`wake_
 | Member | When present | What |
 |---|---|---|
 | `wake_booked_micro_usd` | managed, `wake_daily_cap_micro_usd` declared | what the route's wakes booked today: those the gateway took (a `2xx`) and those still out (above) |
+| `wake_on_submit` | the same | `wake_on_submit`: `true` or `false` (the file's `false` or no key at all); with it off no run sends a wake |
 | `wake_cap_micro_usd` | the same | `wake_daily_cap_micro_usd` |
 | `wake_cost_micro_usd` | the same, and the cost declared | `wake_cost_micro_usd` |
 | `wake_last_sent_at` | the same, and a wake of the route was sent | the `at` of the newest sent `runbook.route-wake` of the route, on any day, whatever its answer |
@@ -514,6 +515,34 @@ made the call, at once for a call of its decider (it does not wait for a person)
 delegation (it ends `Ended`, not `FailedToStart`), and its `runbook.cap-reached` names `route` and `cap_key` beside
 `cap` and `detail`. An answer with no usage at all books its reservation on a priced route too, so a gateway that
 reports no usage still fills `daily_cap_micro_usd`.
+
+#### Where a client reads each key of the file
+
+Every key a route and a gateway take in the daemon's `runbook.toml` (`ROUTE_MEMBERS` and `GATEWAY_MEMBERS`,
+`runbook/src/routes.rs`) is answered by a member of the view `routes` or `catalog`, so a client needs no copy of the
+file (story `the-routes-row-answers-the-declared-route-keys`). A key the file does not set is absent from the row. A row
+of `routes` names no price and no address; a route of the catalog holds no address, its gateway's is in `gateways`.
+The test `route_keys::the_daemon_api_names_the_member_that_answers_every_key_a_route_or_a_gateway_takes` fails for a
+key of the parser without a row here.
+
+| Key | Member | View |
+|---|---|---|
+| `[routes.<name>]` | `route` | `routes`, `catalog` (`routes`) |
+| `gateway` | `gateway` (the gateway's name) | `routes`, `catalog` (`routes`) |
+| `model` | `alias` | `routes`, `catalog` (`routes`) |
+| `kind` | `kind` | `routes`, `catalog` (`routes`) |
+| `start_wait_seconds` | `start_wait_seconds` | `routes`, `catalog` (`routes`) |
+| `price_in_micro_usd_per_mtok` | `price_in_micro_usd_per_mtok` | `catalog` (`routes`) |
+| `price_out_micro_usd_per_mtok` | `price_out_micro_usd_per_mtok` | `catalog` (`routes`) |
+| `daily_cap_micro_usd` | `daily_cap_micro_usd` | `routes`, `catalog` (`routes`) |
+| `daily_max_llm_calls` | `daily_max_llm_calls` | `routes`, `catalog` (`routes`) |
+| `wake_on_submit` | `wake_on_submit` (present with `wake_cap_micro_usd`) | `routes`, `catalog` (`routes`) |
+| `wake_daily_cap_micro_usd` | `wake_cap_micro_usd` | `routes`, `catalog` (`routes`) |
+| `wake_cost_micro_usd` | `wake_cost_micro_usd` | `routes`, `catalog` (`routes`) |
+| `price_per_hour_micro_usd` | `price_per_hour_micro_usd` | `catalog` (`routes`) |
+| `[gateways.<name>]`, `[gateway]` | `name` (`default` for a lone `[gateway]`) | `catalog` (`gateways`) |
+| `base_url` | `base_url` | `catalog` (`gateways`) |
+| `token_file` | never answered: no view holds a token, a token file's content or its path | none |
 
 ### The copy of a context
 
@@ -727,10 +756,14 @@ with what a delegation may name on this daemon (`docs/model-routes.md`, section 
 - `routes`: each declared route, in order of name, as the view `routes` reads it (`route`, `gateway` by name,
   `alias`, `kind`, `wires`, `status`, `phase`, `read_at`, and `max_model_len` and `tool_calling` when the gateway's
   `GET /v1/models` gives them for the alias, and `start_wait_seconds` when declared), with the prices the daemon's file
-  declares beside the address: `price_in_micro_usd_per_mtok` and `price_out_micro_usd_per_mtok`, each when declared,
-  and the day's figures of the route as the view `routes` answers them ("The day's figures of a route"). The route is
-  the view's row with the prices added, so the two answer the same `start_wait_seconds`; a row of `routes` names no
-  price.
+  declares: `price_in_micro_usd_per_mtok` and `price_out_micro_usd_per_mtok`, each when declared, and
+  `price_per_hour_micro_usd`, the pod's price of a managed route that declares it, and `wake_on_submit` and the day's
+  figures of the route as the view `routes` answers them ("The day's figures of a route"). The route is the view's row
+  with the prices added, so the two answer the same `start_wait_seconds` and `wake_on_submit`; a row of `routes` names
+  no price. A route names its gateway by name only.
+- `gateways`: each gateway the daemon's file declares, in order of name, also one no route names: `name` (the name a
+  route's `gateway` gives; `default` for a lone `[gateway]`) and `base_url` as the file declares it. The daemon refuses
+  at its start a `base_url` with user information, a query or a fragment; the path of the address is not checked.
 - `runbooks`: each row of the view `runbooks`, with `title` (the root protocol's title, else the first sentence of its
   description), `description` (at most 2000 characters), `inputs` (`idea` when the root bindings place it: the request
   is the run's intake), and the admission of its route entries.
@@ -769,7 +802,8 @@ run up to the route's `start_wait_seconds` (the run event `runbook.waiting-for-r
 past it, or on a gateway that does not answer or is not ready, the run ends `FailedToStart` with
 `route-unavailable: ` and the route (an alias the gateway does not list: `route-refused: `). The run's record then
 names the routes it took (`model_route`, `model_route_alias`, `model_route_source`, `model_routes`).
-No address, token, token file or path of the host is in the row.
+The addresses of the gateways are in `gateways`, by name, and nowhere else in the row. No view answers a token, a token
+file's content, a token file's path or another reference to a credential, and no path of the host is in the row.
 
 ### The products of a run
 

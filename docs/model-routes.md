@@ -519,6 +519,12 @@ lists their admission against the declared routes and what the gateways listed (
 take are listed: `named` and `free`, and on a daemon with a classifier route `classified` and `generated`
 (section 9).
 
+The catalog answers every route key of the daemon's file, so a client needs no copy of it
+(`story:the-routes-row-answers-the-declared-route-keys`; the table of keys and members: `docs/daemon-api.md`, "Where a
+client reads each key of the file"): a route's prices per million tokens and its pod's `price_per_hour_micro_usd`,
+`wake_on_submit` beside the wake figures, and `gateways`, each declared gateway by name with its `base_url` (a gateway
+no route names too). A route still names its gateway by name only. No view answers a token, a token file or its path.
+
 
 ### 11. The run's model entry: the relay and the route file
 

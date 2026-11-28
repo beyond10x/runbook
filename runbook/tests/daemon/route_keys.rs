@@ -194,6 +194,28 @@ fn every_route_key_of_the_file_is_read_from_the_views_routes_and_catalog_alone()
     assert_eq!(props, ["base_url", "name"], "a gateway of the catalog has its name and address only");
 }
 
+/// The OpenAPI document, generated from ESS, declares the new members with their types: `wake_on_submit` optional on a
+/// row of `routes` and a route of the catalog, `price_per_hour_micro_usd` optional on a route of the catalog only, and
+/// `gateways` required on the catalog's row.
+#[test]
+fn the_openapi_document_declares_wake_on_submit_the_pod_price_and_the_gateways() {
+    let schemas = &openapi::doc()["components"]["schemas"];
+    let required = |s: &Value| s["required"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+    for schema in ["sdc.daemon.Routes.Row", "sdc.daemon.CatalogRoute"] {
+        let s = &schemas[schema];
+        assert_eq!(s["properties"]["wake_on_submit"]["type"], "boolean", "{schema}: {}", s["properties"]);
+        assert!(!required(s).contains(&"wake_on_submit".to_owned()), "{schema} requires wake_on_submit");
+    }
+    assert_eq!(schemas["sdc.daemon.CatalogRoute"]["properties"]["price_per_hour_micro_usd"]["type"], "integer");
+    assert!(!required(&schemas["sdc.daemon.CatalogRoute"]).contains(&"price_per_hour_micro_usd".to_owned()));
+    assert!(schemas["sdc.daemon.Routes.Row"]["properties"].get("price_per_hour_micro_usd").is_none(), "a row of routes names no price");
+    let row = &schemas["sdc.daemon.Catalog.Row"];
+    assert_eq!(row["properties"]["gateways"]["type"], "array", "{}", row["properties"]);
+    assert!(required(row).contains(&"gateways".to_owned()), "the catalog's row does not require gateways");
+    let g = &schemas["sdc.daemon.CatalogGateway"];
+    assert_eq!((g["properties"]["name"]["type"].clone(), g["properties"]["base_url"]["type"].clone()), (json!("string"), json!("string")), "{g}");
+}
+
 /// The values of the query of a view: each parameter the document names, with a value that names nothing.
 fn query_of(view: &str) -> String {
     let path = format!("/daemon/views/{view}");

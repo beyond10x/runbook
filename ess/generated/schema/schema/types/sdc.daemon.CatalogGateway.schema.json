@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdc.invalid/types/sdc.daemon.CatalogGateway.schema.json",
+  "$ref": "#/$defs/sdc.daemon.CatalogGateway",
+  "x-ess-provenance": {
+    "system": "sdc",
+    "specification_version": "v1",
+    "contract_digest": "slice-sha256/2:90ac107d7ed994965c310e0f246afcf507a619b7df3067ecce03e182c56801a3",
+    "regenerate": "ess generate"
+  },
+  "$defs": {
+    "sdc.daemon.CatalogGateway": {
+      "title": "CatalogGateway",
+      "description": "A gateway the daemon's file declares, as the catalog lists it: its name and its address. No token, token file or path of one: the daemon holds a gateway's token apart from its address.",
+      "x-ess-name": "sdc.daemon.CatalogGateway",
+      "x-ess-kind": "struct",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The gateway's name in the daemon's file ([gateways.<name>]; a lone [gateway] table is `default`): the name the member `gateway` of a route gives.",
+          "type": "string"
+        },
+        "base_url": {
+          "description": "The gateway's base_url as the file declares it. The daemon refuses at its start an address with user information, a query or a fragment, so it carries no credential there; its path is not checked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "base_url"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

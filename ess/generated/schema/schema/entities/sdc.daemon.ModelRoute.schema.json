@@ -47,6 +47,10 @@
       "description": "The route's start_wait_seconds of the daemon's file: how long a run waits for the route's model to be ready (WaitForRoute), and how long after a wake of the route a run joins it (wake_joinable). Present when the file declares it, for a route of any kind; absent otherwise.",
       "type": "integer"
     },
+    "wake_on_submit": {
+      "description": "The route's wake_on_submit of the daemon's file: true when a run that waits on the route sends the gateway a wake, false when the file sets false or leaves it out. Present with wake_cap_micro_usd (a managed route that declares wake_daily_cap_micro_usd; the daemon refuses wake_on_submit = true without a cap and a cost above 0), else absent.",
+      "type": "boolean"
+    },
     "wake_booked_micro_usd": {
       "description": "What the route's wakes booked on the day of the daemon's clock (UTC): those the gateway took (a 2xx answer) and those still out, the figure the cap of the next wake reads (WaitForRoute). Present for a managed route that declares wake_daily_cap_micro_usd, else absent.",
       "type": "integer"
@@ -148,7 +152,7 @@
   "x-ess-provenance": {
     "system": "sdc",
     "specification_version": "v1",
-    "contract_digest": "slice-sha256/2:b66311c84c960f0dacdcb24ca5eb2ca4665b7a84213d8ffd53ca25daeefe9f47",
+    "contract_digest": "slice-sha256/2:6a61ce4922c728c833316c34b02fd16fe5b8e6bf0da89b5b227865046e11252c",
     "regenerate": "ess generate"
   },
   "$defs": {

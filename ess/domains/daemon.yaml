@@ -259,7 +259,7 @@ types:
   - name: sdc.daemon.CatalogRoute
     kind: struct
     naming:
-      summary: "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it beside its address: the prices and the wait, and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. No address, token or token file."
+      summary: "A declared model route as the catalog lists it: what the view Routes says of it (the name, the gateway by name, the alias, the kind, the wires, the status, the phase and when the gateway was read, with the context length and the tool calling the gateway listed), and what the daemon's file declares of it: the prices, the pod's price per hour and the wait, and whether its wake is on and the figures of the day of its wake cap and of its daily caps as the view Routes answers them. A route holds no address: the address of its gateway is in the catalog's `gateways`, by the name `gateway` gives. No token, token file or path of one."
     fields:
       - {name: route, type: sdc.daemon.RouteName}
       - {name: gateway, type: String, summary: "The name of the route's gateway in the daemon's file, never its address."}
@@ -272,7 +272,9 @@ types:
       - {name: tool_calling, type: Optional<Boolean>, summary: "Whether the model calls tools, as `GET /v1/models` gave it for the alias; absent when the gateway gave nothing."}
       - {name: price_in_micro_usd_per_mtok, type: Optional<Integer>, summary: "What a call on the route books per million input tokens; absent when the file declares no price: the call books its reservation and its cost is not known."}
       - {name: price_out_micro_usd_per_mtok, type: Optional<Integer>, summary: "The same per million output tokens."}
+      - {name: price_per_hour_micro_usd, type: Optional<Integer>, summary: "The route's price_per_hour_micro_usd: what an hour of its pod's time books against its wake cap. Present for a managed route that declares it, else absent; the row of the view Routes names no price."}
       - {name: start_wait_seconds, type: Optional<Integer>, summary: "As in the view Routes, which it is taken from: how long a run waits for the route's model to be ready; absent when the file sets none."}
+      - {name: wake_on_submit, type: Optional<Boolean>, summary: "As in the view Routes: the route's wake_on_submit."}
       - {name: wake_booked_micro_usd, type: Optional<Integer>, summary: "As in the view Routes: what the route's wakes booked on the day of the daemon's clock."}
       - {name: wake_cap_micro_usd, type: Optional<Integer>, summary: "As in the view Routes: the route's wake_daily_cap_micro_usd."}
       - {name: wake_cost_micro_usd, type: Optional<Integer>, summary: "As in the view Routes: the route's wake_cost_micro_usd."}
@@ -292,6 +294,14 @@ types:
       - {name: daily_llm_calls, type: Optional<Integer>, summary: "As in the view Routes: the calls the relay sent on the route on the day of the daemon's clock."}
       - {name: daily_max_llm_calls, type: Optional<Integer>, summary: "As in the view Routes: the route's daily_max_llm_calls."}
       - {name: read_at, type: Timestamp, summary: "When the daemon read the gateway for this route."}
+
+  - name: sdc.daemon.CatalogGateway
+    kind: struct
+    naming:
+      summary: "A gateway the daemon's file declares, as the catalog lists it: its name and its address. No token, token file or path of one: the daemon holds a gateway's token apart from its address."
+    fields:
+      - {name: name, type: String, summary: "The gateway's name in the daemon's file ([gateways.<name>]; a lone [gateway] table is `default`): the name the member `gateway` of a route gives."}
+      - {name: base_url, type: String, summary: "The gateway's base_url as the file declares it. The daemon refuses at its start an address with user information, a query or a fragment, so it carries no credential there; its path is not checked."}
 
   - name: sdc.daemon.RouteNeeds
     kind: struct
@@ -473,6 +483,7 @@ entities:
       - {name: max_model_len, type: Optional<Integer>, summary: "The context length `GET /v1/models` gave for the alias; absent when the gateway gave none."}
       - {name: tool_calling, type: Optional<Boolean>, summary: "Whether the model calls tools, as `GET /v1/models` gave it for the alias (a boolean `tool_calling`); absent when the gateway gave nothing."}
       - {name: start_wait_seconds, type: Optional<Integer>, summary: "The route's start_wait_seconds of the daemon's file: how long a run waits for the route's model to be ready (WaitForRoute), and how long after a wake of the route a run joins it (wake_joinable). Present when the file declares it, for a route of any kind; absent otherwise."}
+      - {name: wake_on_submit, type: Optional<Boolean>, summary: "The route's wake_on_submit of the daemon's file: true when a run that waits on the route sends the gateway a wake, false when the file sets false or leaves it out. Present with wake_cap_micro_usd (a managed route that declares wake_daily_cap_micro_usd; the daemon refuses wake_on_submit = true without a cap and a cost above 0), else absent."}
       - {name: wake_booked_micro_usd, type: Optional<Integer>, summary: "What the route's wakes booked on the day of the daemon's clock (UTC): those the gateway took (a 2xx answer) and those still out, the figure the cap of the next wake reads (WaitForRoute). Present for a managed route that declares wake_daily_cap_micro_usd, else absent."}
       - {name: wake_cap_micro_usd, type: Optional<Integer>, summary: "The route's wake_daily_cap_micro_usd: what its wakes and its pod's time may book per day. Absent when the route is not managed or declares none."}
       - {name: wake_cost_micro_usd, type: Optional<Integer>, summary: "The route's wake_cost_micro_usd: what one wake books. Present with wake_cap_micro_usd when the file declares it."}
@@ -499,12 +510,13 @@ entities:
 
   - name: sdc.daemon.DaemonCatalog
     naming:
-      summary: "What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook."
+      summary: "What a delegation may name on this daemon, read when a client asks for the view Catalog: one row with the declared model routes (the view Routes with the prices and the wait the file declares), the declared gateways by name with their addresses (no token, token file or path of one), the runbooks a delegation may name as its protocol (the view Runbooks with their purpose, their inputs and the admission of their route entries) and the terms of a delegation. The daemon reads its file when it starts, the gateways as the view Routes does and the runbooks' files when the client asks; the language cannot read a file or a gateway, so no command creates or changes the row, as with Runbook."
     identity:
       name: catalog_id
       type: sdc.daemon.CatalogId
     fields:
       - {name: routes, type: "List<sdc.daemon.CatalogRoute>", summary: "The declared routes, in order of name; none when the file declares none."}
+      - {name: gateways, type: "List<sdc.daemon.CatalogGateway>", summary: "The declared gateways, in order of name, a gateway no route names too; none when the file declares none."}
       - {name: runbooks, type: "List<sdc.daemon.CatalogRunbook>", summary: "The runbooks of the view Runbooks, in order of name."}
       - {name: delegation, type: sdc.daemon.DelegationTerms}
     lifecycle:
@@ -1904,7 +1916,7 @@ views:
     naming:
       wire: routes
       display: Model routes
-      summary: "The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route's start_wait_seconds when the daemon's file declares it. A managed route's row also answers what its wake cap counts on the day of the daemon's clock (wake_booked_micro_usd, wake_cap_micro_usd, wake_cost_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day's last spend-ceiling answer (ceiling_refused_at), the day's last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route's daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row."
+      summary: "The model routes the daemon declares, in order of name: GET /daemon/views/routes (the MCP tool list_routes). Each row names the route, its gateway by name, the alias, the kind, the wires and the status the daemon last read from the gateway (`GET /ready`, `GET /v1/models`, and for the status `GET /v1/status`, else `GET /v1/models/{alias}/status` for a managed or a local route), read at most once every 15 seconds, and the context length (max_model_len) and the tool calling (tool_calling) `GET /v1/models` gives for the alias when it gives them, and the route's start_wait_seconds when the daemon's file declares it. A managed route's row with a wake cap also answers whether its wake is on (wake_on_submit) and what its wake cap counts on the day of the daemon's clock (wake_booked_micro_usd, wake_cap_micro_usd, wake_cost_micro_usd, pod_booked_micro_usd), the last wake sent and how and when it was answered (wake_last_sent_at, wake_last_answer, wake_last_answered_at), the day's last spend-ceiling answer (ceiling_refused_at), the day's last wake refused for the wake cap and the cap that refused it (wake_cap_refused_at, wake_cap_refused_cap_micro_usd), whether a waiting run needs a wake the daemon does not send (wake_needed) and whether a run that wakes the route now would join a wake in flight, which and until when (wake_joinable, wake_joinable_sent_at, wake_joinable_until), read from the journal when the client asks, by what the cap of a wake reads; each is absent where it does not apply. Every row answers what the relay booked (daily_booked_micro_usd) and sent (daily_llm_calls) on the route that day, and the route's daily caps where it declares them (daily_cap_micro_usd, daily_max_llm_calls), read from the figures the relay holds a call against. A daemon whose file declares no route has no row. No address, token, token file or price is in a row."
     source: sdc.daemon.ModelRoute
     consistency: read_your_writes
     order_by:
@@ -1920,6 +1932,7 @@ views:
       - {name: max_model_len, type: Optional<Integer>}
       - {name: tool_calling, type: Optional<Boolean>}
       - {name: start_wait_seconds, type: Optional<Integer>}
+      - {name: wake_on_submit, type: Optional<Boolean>}
       - {name: wake_booked_micro_usd, type: Optional<Integer>}
       - {name: wake_cap_micro_usd, type: Optional<Integer>}
       - {name: wake_cost_micro_usd, type: Optional<Integer>}
@@ -1944,11 +1957,12 @@ views:
     naming:
       wire: catalog
       display: What a delegation may name
-      summary: "What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices and wait of the daemon's file. `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon's admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. No address, token, token file or path of the host is in the row."
+      summary: "What a client may pass to Delegate, in one row: GET /daemon/views/catalog (the MCP tool describe_catalog, the command runbook catalog). `routes`: each declared route with its kind, alias, gateway by name, wires, status and phase as the view Routes reads them (at most once every 15 seconds), its context length and tool calling as the gateway lists them, and the prices, the pod's price per hour, the wait and whether the wake is on of the daemon's file. `gateways`: each gateway the file declares, by name, with its address (base_url). `runbooks`: each runbook of the view Runbooks with its purpose in one line, its description, its inputs and its route entries (`bindings/<runbook>.routes.yaml`, docs/model-routes.md section 2) with the daemon's admission of each; a runbook whose entries cannot be admitted is listed with the reason. `delegation`: the members of Delegate, the paths a delegation may take, the default and classifier routes, the level and the most bytes of a request. The addresses of the gateways are in `gateways`, by name, and nowhere else in the row; no token, token file or path of one, and no path of the host, is in the row."
     source: sdc.daemon.DaemonCatalog
     consistency: read_your_writes
     fields:
       - {name: routes, type: "List<sdc.daemon.CatalogRoute>"}
+      - {name: gateways, type: "List<sdc.daemon.CatalogGateway>"}
       - {name: runbooks, type: "List<sdc.daemon.CatalogRunbook>"}
       - {name: delegation, type: sdc.daemon.DelegationTerms}
 

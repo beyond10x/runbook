@@ -548,6 +548,11 @@ impl RouteTable {
         self.gateways.get(name)
     }
 
+    /// The declared gateways, in order of name, also one no route names.
+    pub fn gateways(&self) -> impl Iterator<Item = &Gateway> {
+        self.gateways.values()
+    }
+
     /// `route_policy.default`: the route of a run that names none.
     pub fn default_route(&self) -> Option<&str> {
         self.default.as_deref()
