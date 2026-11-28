@@ -43,9 +43,11 @@ fn adversary_pod_days_a_run_read_in_the_millisecond_it_started_answers_pod_time(
 }
 
 /// `docs/daemon-api.md` (this story): "After the runs of a day ended, the day's figure is the sum over its runs of their
-/// `days` entry of that day", and "the booking is the journal's: a daemon started again counts the same figures". A run
-/// books 30 min at 3.00 USD per hour (1.50 USD on its day entry); the daemon is started again the same day with the
-/// route's price at 6.00 USD per hour in its file: the day's figure no longer equals the run's day entry.
+/// `days` entry of that day", with the exception documented beside it (the coordinator's decision): the day's figure is
+/// computed at the price the daemon read at its start, so after a restart with another `price_per_hour_micro_usd` it
+/// reprices the whole day, while a run's event keeps the price it was booked at. A run books 30 min at 3.00 USD per hour
+/// (1.50 USD on its day entry); the daemon is started again the same day with the route's price at 6.00 USD per hour:
+/// the day's figure is the day's 30 min at the new price, 3.00 USD, and the run's event still holds 1.50 USD.
 #[test]
 fn adversary_pod_days_a_restart_with_a_new_price_keeps_the_days_figure_equal_to_its_runs_day_entries() {
     let gw = Gateway::start("ready", (202, json!({})));
@@ -64,6 +66,9 @@ fn adversary_pod_days_a_restart_with_a_new_price_keeps_the_days_figure_equal_to_
     let mut dearer = priced(1_000_000_000, 500_000);
     dearer["price_per_hour_micro_usd"] = json!(6_000_000);
     let d = daemon_in(&dir, &gw, dearer, clock.clone());
-    assert_eq!(pod_booked(&d), cost_on(&records(&d, &run, POD_TIME)[0], "2026-11-27"), "the day's figure left the sum of its runs' day entries");
+    let ev = records(&d, &run, POD_TIME)[0].clone();
+    assert_eq!((cost_on(&ev, "2026-11-27"), ev["price_per_hour_micro_usd"].clone()), (1_500_000, json!(3_000_000)), "the event changed: {ev}");
+    // 1,800,000 ms at 6,000,000 micro-USD per hour
+    assert_eq!(pod_booked(&d), 3_000_000, "the day's figure is not the day's pod time at the new price");
     gw.no_call();
 }

@@ -1181,7 +1181,7 @@ fn wake_figures(st: &State, routes: &crate::routes::RouteTable, name: &str, phas
 /// event `runbook.route-pod-time`, just before it ends ([`pod_time_of`]). A run that never started took no time.
 fn record_pod_time_locked(st: &mut State, routes: &crate::routes::RouteTable, run_id: &str, until: i64) {
     let Some(run) = st.run(run_id) else { return };
-    for pod in pod_time_of(st, routes, run, until) {
+    for pod in pod_time_of(st, routes, run, until, false) {
         let _ = record_event_locked(st, run_id, ROUTE_POD_TIME, pod.record());
     }
 }
@@ -1232,8 +1232,10 @@ fn pod_share(st: &State, route: &str, run_id: &str, from: i64, to: i64) -> Optio
 /// from its start up to `until`: the pod and share milliseconds over that whole window, and per UTC day the same over
 /// the day's window `[day 00:00, day 24:00)` clipped to it, as [`pod_booked`] computes the day's cap (story
 /// `pod-time-is-booked-per-utc-day`). The run event `runbook.route-pod-time` and the member `pod_time` of a live run's
-/// row both read it. Empty for a run that never started.
-fn pod_time_of(st: &State, routes: &crate::routes::RouteTable, run: &Run, until: i64) -> Vec<PodTime> {
+/// row both read it. Empty for a run that never started. A route on which the run has no time in the window (it is read
+/// in the millisecond it started) has no entry, unless `zero` asks for one of 0 ms and no day: the row of a started run
+/// answers such an entry, the event and the cap book nothing for it.
+fn pod_time_of(st: &State, routes: &crate::routes::RouteTable, run: &Run, until: i64, zero: bool) -> Vec<PodTime> {
     let Some(start) = run.started_at.as_deref().and_then(parse_instant) else { return Vec::new() };
     let Some(record) = &run.model_route else { return Vec::new() };
     let mut names: Vec<&str> = std::iter::once(record.route.as_str()).chain(record.roles.values().map(String::as_str)).collect();
@@ -1242,7 +1244,7 @@ fn pod_time_of(st: &State, routes: &crate::routes::RouteTable, run: &Run, until:
     let mut out = Vec::new();
     for name in names {
         let Some(price) = pod_price(routes, name) else { continue };
-        let Some((pod_millis, share_millis)) = pod_share(st, name, &run.run_id, start, until) else { continue };
+        let Some((pod_millis, share_millis)) = pod_share(st, name, &run.run_id, start, until).or(zero.then_some((0, 0))) else { continue };
         let mut days = Vec::new();
         let mut day = start.div_euclid(DAY_MILLIS) * DAY_MILLIS;
         while day < until {
@@ -1263,7 +1265,7 @@ fn put_pod_time(m: &mut Map<String, Value>, st: &State, routes: &crate::routes::
     if !r.state.is_live() {
         return;
     }
-    let pods = pod_time_of(st, routes, r, st.now_millis());
+    let pods = pod_time_of(st, routes, r, st.now_millis(), true);
     if !pods.is_empty() {
         m.insert("pod_time".into(), Value::Array(pods.iter().map(PodTime::row).collect()));
     }

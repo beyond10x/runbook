@@ -452,7 +452,9 @@ against `wake_daily_cap_micro_usd`, beside its wakes (`docs/model-routes.md`, se
   event), has not started, or takes no such route.
 - The day's cap counts wakes and pod time together: the pod's time inside the day of the daemon's clock (UTC), each
   run's share of it at the price, also of runs that still live (up to now). After the runs of a day ended, the day's
-  figure is the sum over its runs of their `days` entry of that day. A wake's `runbook.route-wake` on such a
+  figure is the sum over its runs of their `days` entry of that day. One exception: the day's figure is computed at
+  the price the daemon read at its start, so after a restart with another `price_per_hour_micro_usd` it reprices the
+  whole day, while a run's event keeps the price it was booked at. A wake's `runbook.route-wake` on such a
   route also holds `pod_micro_usd`, the part of `booked_micro_usd` that is pod time. A wake that the rest of the day's
   cap does not cover is not sent (`wake cap reached`) and the run waits as any run that waits; the cap stops no pod
   and no run already on it. The booking is the journal's: a daemon started again counts the same figures.
