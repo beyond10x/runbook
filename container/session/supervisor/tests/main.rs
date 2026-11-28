@@ -1,6 +1,8 @@
 //! The one integration-test binary of the crate. `supervisor`, `stub` and `pin` are the fast tests of `task check`;
 //! `image` holds the `#[ignore]`d checks of the image that `task test:session-image` runs.
 
+mod adversary;
+mod adversary_image;
 mod image;
 mod pin;
 mod stub;
